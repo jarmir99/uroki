@@ -22,7 +22,7 @@ class LessonWidget : AppWidgetProvider() {
             val views = if (Build.VERSION.SDK_INT >= 31) {
                 // Система сама выберет вариант под размер: маленький — на экране блокировки
                 RemoteViews(mapOf(
-                    SizeF(100f, 40f) to buildSmall(c),
+                    SizeF(90f, 36f) to buildSmall(c),
                     SizeF(220f, 105f) to build(c)
                 ))
             } else build(c)
