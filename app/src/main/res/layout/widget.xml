@@ -15,7 +15,7 @@
         android:fontFamily="sans-serif-medium"
         android:letterSpacing="0.06"
         android:text="СЛЕДУЮЩИЙ УРОК"
-        android:textColor="@color/accent"
+        android:textColor="@color/w_accent"
         android:textSize="12sp" />
 
     <TextView
@@ -27,7 +27,7 @@
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
         android:text="Математика"
-        android:textColor="@color/text"
+        android:textColor="@color/w_text"
         android:textSize="22sp" />
 
     <TextView
@@ -37,7 +37,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Завтра, 08:30–09:15"
-        android:textColor="@color/text2"
+        android:textColor="@color/w_text2"
         android:textSize="14sp" />
 
     <TextView
@@ -47,7 +47,7 @@
         android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textColor="@color/text"
+        android:textColor="@color/w_text"
         android:textSize="13sp"
         android:visibility="gone" />
 
@@ -58,7 +58,7 @@
         android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/text2"
+        android:textColor="@color/w_text2"
         android:textSize="13sp"
         android:visibility="gone" />
 
@@ -76,7 +76,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text"
+            android:textColor="@color/w_text"
             android:textSize="13sp" />
 
         <LinearLayout
@@ -94,7 +94,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:text="Нет ДЗ"
-                android:textColor="@color/text"
+                android:textColor="@color/w_text"
                 android:textSize="14sp" />
 
             <TextView

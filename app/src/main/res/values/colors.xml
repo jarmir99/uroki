@@ -9,5 +9,11 @@
     <color name="ripple">#1F000000</color>
     <color name="widget_bg">#FFFFFF</color>
     <color name="ic_bg">#2F7BFF</color>
+    <color name="w_bg">#BFF2F2F4</color>
+    <color name="w_stroke">#80FFFFFF</color>
+    <color name="w_text">#111113</color>
+    <color name="w_text2">#5C5C62</color>
+    <color name="w_accent">#2563EB</color>
+    <color name="w_pill">#1A000000</color>
     <bool name="light_bars">true</bool>
 </resources>

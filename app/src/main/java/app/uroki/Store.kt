@@ -59,6 +59,9 @@ object Store {
         p(c).edit().putStringSet("answered", s).apply()
     }
 
+    fun seeded(c: Context) = p(c).getBoolean("seeded", false)
+    fun setSeeded(c: Context) = p(c).edit().putBoolean("seeded", true).apply()
+
     fun statusEnabled(c: Context) = p(c).getBoolean("status", true)
     fun setStatusEnabled(c: Context, on: Boolean) = p(c).edit().putBoolean("status", on).apply()
 

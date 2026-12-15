@@ -11,13 +11,25 @@ android {
         applicationId = "app.uroki"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+    // Один и тот же ключ для всех сборок — чтобы новые версии ставились поверх старой
+    signingConfigs {
+        create("uroki") {
+            storeFile = file("uroki.keystore")
+            storePassword = "uroki123"
+            keyAlias = "uroki"
+            keyPassword = "uroki123"
+        }
     }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("uroki")
+        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("uroki")
         }
     }
     compileOptions {

@@ -86,6 +86,28 @@ object Schedule {
         return "$day, ${hm(s.lesson.start)}–${hm(s.lesson.end)}"
     }
 
+    /** «08:30», «завтра 08:30», «пн 08:30» — для маленького виджета */
+    fun shortWhen(s: Slot, now: LocalDateTime): String {
+        val d = ChronoUnit.DAYS.between(now.toLocalDate(), s.date)
+        val day = when (d) {
+            0L -> ""
+            1L -> "завтра "
+            else -> DAYS[s.date.dayOfWeek.value - 1].lowercase(RU) + " "
+        }
+        return day + hm(s.lesson.start)
+    }
+
+    /** Звонки: начало и конец 1–7 урока (минуты от полуночи) */
+    val BELLS = arrayOf(
+        510 to 555,   // 1  08:30–09:15
+        565 to 610,   // 2  09:25–10:10
+        630 to 675,   // 3  10:30–11:15
+        695 to 740,   // 4  11:35–12:20
+        760 to 805,   // 5  12:40–13:25
+        815 to 860,   // 6  13:35–14:20
+        870 to 915    // 7  14:30–15:15
+    )
+
     fun dueText(d: LocalDate): String {
         val diff = ChronoUnit.DAYS.between(LocalDate.now(), d)
         return when {

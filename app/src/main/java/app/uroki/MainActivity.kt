@@ -124,6 +124,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notifs.createChannels(this)
+        if (!Store.seeded(this)) {
+            if (Store.lessons(this).isEmpty()) Store.saveLessons(this, Seed.lessons())
+            Store.setSeeded(this)
+        }
 
         val root = LinearLayout(this).apply { orientation = V; setBackgroundColor(col(R.color.bg)) }
         scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true }
@@ -356,16 +360,29 @@ class MainActivity : Activity() {
         }
         row(list, "+ Добавить урок", null, titleColor = col(R.color.accent), onClick = { editLesson(null) })
 
+        val l2 = listCard()
         if (lessons.isNotEmpty()) {
-            val l2 = listCard()
             row(l2, "Скопировать на другой день", "Удобно, если звонки одинаковые", onClick = { copyDay() })
         }
+        row(l2, "Загрузить расписание класса", "Заменит всю неделю на школьное расписание", onClick = {
+            AlertDialog.Builder(this)
+                .setTitle("Загрузить расписание класса?")
+                .setMessage("Все уроки на неделе заменятся школьным расписанием. Домашка останется.")
+                .setPositiveButton("Загрузить") { _, _ ->
+                    Store.saveLessons(this, Seed.lessons())
+                    Refresher.refresh(this); render()
+                }
+                .setNegativeButton("Отмена", null)
+                .show()
+        })
     }
 
     private fun editLesson(existing: Lesson?) {
         val dayLessons = Store.lessons(this).filter { it.day == selDay }.sortedBy { it.start }
-        var start = existing?.start ?: (dayLessons.lastOrNull()?.end?.plus(10) ?: (8 * 60 + 30))
-        var end = existing?.end ?: (start + 45)
+        val nextNo = dayLessons.size
+        var start = existing?.start ?: (if (nextNo < Schedule.BELLS.size) Schedule.BELLS[nextNo].first
+            else dayLessons.lastOrNull()?.end?.plus(10) ?: (8 * 60 + 30))
+        var end = existing?.end ?: (if (nextNo < Schedule.BELLS.size) Schedule.BELLS[nextNo].second else start + 45)
         if (start >= 24 * 60) start = 23 * 60
         if (end >= 24 * 60) end = 24 * 60 - 1
 
@@ -398,6 +415,19 @@ class MainActivity : Activity() {
             TimePickerDialog(this, { _, h, m -> end = h * 60 + m; upd() }, end / 60, end % 60, true).show()
         }
         upd()
+        // Номер урока → время по звонкам
+        box.addView(tv("Урок по звонкам", 14f, col(R.color.text2)), lp(top = 14))
+        val bells = LinearLayout(this).apply { orientation = H }
+        Schedule.BELLS.forEachIndexed { i, (bs, be) ->
+            bells.addView(TextView(this).apply {
+                text = "${i + 1}"; textSize = 15f; gravity = Gravity.CENTER; typeface = font(true)
+                setTextColor(col(R.color.accent))
+                background = ripple(col(R.color.pill), 18)
+                setPadding(0, dp(9), 0, dp(9))
+                setOnClickListener { start = bs; end = be; upd() }
+            }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (i > 0) marginStart = dp(5) })
+        }
+        box.addView(bells, lp(top = 6))
         times.addView(startBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
         times.addView(endBtn, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(8) })
         box.addView(times, lp(top = 14))
