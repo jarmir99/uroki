@@ -32,43 +32,67 @@ class LessonWidget : AppWidgetProvider() {
         private fun buildSmall(c: Context): RemoteViews {
             val rv = RemoteViews(c.packageName, R.layout.widget_small)
             rv.setOnClickPendingIntent(R.id.root, Intents.openApp(c))
+            rv.setViewVisibility(R.id.info, View.VISIBLE)
             rv.setViewVisibility(R.id.pending, View.GONE)
-            rv.setViewVisibility(R.id.badge, View.VISIBLE)
-            rv.setViewVisibility(R.id.time, View.VISIBLE)
+            rv.setViewVisibility(R.id.row2, View.VISIBLE)
+            rv.setViewVisibility(R.id.row3, View.VISIBLE)
+            rv.setTextViewText(R.id.ringLabel, "урок")
+
+            val now = LocalDateTime.now()
+            val today = now.toLocalDate()
+
+            // Кольцо: сколько уроков сегодня уже прошло
+            val todays = Schedule.on(c, today)
+            val done = todays.count { !Schedule.Slot(it, today).end.isAfter(now) }
+            val pct = if (todays.isEmpty()) 0 else done * 100 / todays.size
+            rv.setProgressBar(R.id.ring, 100, pct, false)
+
+            fun number(s: Schedule.Slot) =
+                (Schedule.on(c, s.date).indexOfFirst { it.id == s.lesson.id } + 1).toString()
 
             if (Store.lessons(c).isEmpty()) {
+                rv.setTextViewText(R.id.ringNum, "–")
                 rv.setTextViewText(R.id.name, "Уроки")
-                rv.setViewVisibility(R.id.badge, View.GONE)
                 rv.setTextViewText(R.id.time, "Добавь расписание")
+                rv.setViewVisibility(R.id.row3, View.GONE)
                 return rv
             }
-            val now = LocalDateTime.now()
+
             val pend = Schedule.pending(c, now)
             if (pend != null) {
-                rv.setTextViewText(R.id.name, "${pend.lesson.name}: что задали?")
-                rv.setViewVisibility(R.id.badge, View.GONE)
-                rv.setViewVisibility(R.id.time, View.GONE)
+                rv.setTextViewText(R.id.ringNum, number(pend))
+                rv.setViewVisibility(R.id.info, View.GONE)
                 rv.setViewVisibility(R.id.pending, View.VISIBLE)
+                rv.setTextViewText(R.id.pendingText, "${pend.lesson.name}: что задали?")
                 rv.setOnClickPendingIntent(R.id.btnNo, Intents.noHw(c, pend))
                 rv.setOnClickPendingIntent(R.id.btnWrite, Intents.write(c, pend))
                 return rv
             }
+
             val nxt = Schedule.next(c, now)
             if (nxt == null) {
+                rv.setTextViewText(R.id.ringNum, "–")
                 rv.setTextViewText(R.id.name, "Уроков нет")
-                rv.setViewVisibility(R.id.badge, View.GONE)
-                rv.setViewVisibility(R.id.time, View.GONE)
+                rv.setViewVisibility(R.id.row2, View.GONE)
+                rv.setViewVisibility(R.id.row3, View.GONE)
                 return rv
             }
+
+            rv.setTextViewText(R.id.ringNum, number(nxt))
             rv.setTextViewText(R.id.name, nxt.lesson.name)
-            rv.setTextViewText(R.id.badge, Schedule.shortWhen(nxt, now))
+            rv.setTextViewText(R.id.time, Schedule.shortWhen(nxt, now) + "–" + Schedule.hm(nxt.lesson.end))
             val hw = Schedule.homeworkFor(c, nxt.lesson.name, nxt.date)
-            val sub = when {
-                hw != null -> "ДЗ: ${hw.text}"
-                nxt.lesson.room.isNotBlank() -> "каб. ${nxt.lesson.room} · до ${Schedule.hm(nxt.lesson.end)}"
-                else -> "${Schedule.hm(nxt.lesson.start)}–${Schedule.hm(nxt.lesson.end)}"
+            when {
+                hw != null -> {
+                    rv.setImageViewResource(R.id.ic3, R.drawable.w_ic_pen)
+                    rv.setTextViewText(R.id.extra, hw.text)
+                }
+                nxt.lesson.room.isNotBlank() -> {
+                    rv.setImageViewResource(R.id.ic3, R.drawable.w_ic_pin)
+                    rv.setTextViewText(R.id.extra, "каб. ${nxt.lesson.room}")
+                }
+                else -> rv.setViewVisibility(R.id.row3, View.GONE)
             }
-            rv.setTextViewText(R.id.time, sub)
             return rv
         }
 
