@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         list.addView(r)
     }
 
-    private fun switchRow(list: LinearLayout, title: String, sub: String, key: String) {
+    private fun switchRow(list: LinearLayout, title: String, sub: String, key: String, def: Boolean = true) {
         divider(list)
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -85,8 +85,13 @@ class MainActivity : Activity() {
         mid.addView(tv(sub, 14f, col(R.color.text2)))
         r.addView(mid, LinearLayout.LayoutParams(0, WRAP, 1f))
         r.addView(Switch(this).apply {
-            isChecked = Prefs.bool(this@MainActivity, key)
-            setOnCheckedChangeListener { _, on -> Prefs.setBool(this@MainActivity, key, on); Island.service?.onMedia() }
+            isChecked = Prefs.bool(this@MainActivity, key, def)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setBool(this@MainActivity, key, on)
+                Island.service?.relayout()
+                Island.service?.onMedia()
+                if (key == Prefs.CIRCLE) render()
+            }
         })
         list.addView(r)
     }
@@ -188,10 +193,15 @@ class MainActivity : Activity() {
         switchRow(w, "Зарядка", "Когда подключаешь зарядку", Prefs.CHARGE)
         switchRow(w, "Уведомления", "Всплывают на 5 секунд", Prefs.NOTIF)
 
+        subheader("Форма")
+        val f = listCard()
+        switchRow(f, "Круг", "Кружок вокруг камеры вместо капсулы", Prefs.CIRCLE, false)
+
         subheader("Размер и положение")
         val s = listCard()
-        sliderRow(s, "Ширина", Prefs.W, 96, 60, 220)
-        sliderRow(s, "Высота", Prefs.H, 31, 20, 60)
+        val round = Prefs.bool(this, Prefs.CIRCLE, false)
+        if (!round) sliderRow(s, "Ширина", Prefs.W, 96, 60, 220)
+        sliderRow(s, if (round) "Размер круга" else "Высота", Prefs.H, 31, 20, 60)
         sliderRow(s, "Сдвиг вниз", Prefs.DY, 0, -30, 40)
         sliderRow(s, "Сдвиг вбок", Prefs.DX, 0, -80, 80)
 
@@ -206,6 +216,17 @@ class MainActivity : Activity() {
             val svc = Island.service
             if (svc == null) toast("Сначала включи остров в спецвозможностях") else svc.showCharging()
         }
+        subheader("Системные всплывающие уведомления")
+        val n = listCard()
+        row(n, "Открыть настройки уведомлений", "Как убрать обычные всплывашки сверху — см. подсказку ниже") {
+            try { startActivity(Intent("android.settings.NOTIFICATION_SETTINGS")) }
+            catch (e: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        }
+        content.addView(tv("Чтобы сверху не выскакивало обычное окошко, а было только в острове: " +
+            "Настройки → Уведомления → Уведомления приложений → выбери приложение → выключи «Всплывающие» " +
+            "(или «Показывать как всплывающее окно»). Звук и вибрация останутся, а остров всё равно покажет сообщение.",
+            13f, col(R.color.text2)).apply { setPadding(dp(18), dp(4), dp(18), dp(14)) })
+
         content.addView(tv("Долгое нажатие на остров открывает эти настройки. В горизонтальном режиме (видео, игры) остров прячется.",
             13f, col(R.color.text2)).apply { setPadding(dp(18), dp(4), dp(18), 0) })
     }

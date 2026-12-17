@@ -135,7 +135,9 @@ class IslandService : AccessibilityService() {
     }
 
     // ---------- размеры и положение ----------
-    private fun idleW() = dp(Prefs.int(this, Prefs.W, 96).toFloat())
+    private fun circle() = Prefs.bool(this, Prefs.CIRCLE, false)
+    /** В режиме «Круг» ширина = высоте, получается кружок вокруг камеры */
+    private fun idleW() = if (circle()) idleH() else dp(Prefs.int(this, Prefs.W, 96).toFloat())
     private fun idleH() = dp(Prefs.int(this, Prefs.H, 31).toFloat())
     private fun screenW(): Int = wm.currentWindowMetrics.bounds.width()
 
