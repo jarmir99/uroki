@@ -135,8 +135,8 @@ class IslandService : AccessibilityService() {
     }
 
     // ---------- размеры и положение ----------
-    private fun idleW() = dp(Prefs.int(this, Prefs.W, 118).toFloat())
-    private fun idleH() = dp(Prefs.int(this, Prefs.H, 36).toFloat())
+    private fun idleW() = dp(Prefs.int(this, Prefs.W, 96).toFloat())
+    private fun idleH() = dp(Prefs.int(this, Prefs.H, 31).toFloat())
     private fun screenW(): Int = wm.currentWindowMetrics.bounds.width()
 
     private fun target(m: Mode): Pair<Float, Float> = when (m) {

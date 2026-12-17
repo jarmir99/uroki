@@ -190,8 +190,8 @@ class MainActivity : Activity() {
 
         subheader("Размер и положение")
         val s = listCard()
-        sliderRow(s, "Ширина", Prefs.W, 118, 60, 220)
-        sliderRow(s, "Высота", Prefs.H, 36, 20, 60)
+        sliderRow(s, "Ширина", Prefs.W, 96, 60, 220)
+        sliderRow(s, "Высота", Prefs.H, 31, 20, 60)
         sliderRow(s, "Сдвиг вниз", Prefs.DY, 0, -30, 40)
         sliderRow(s, "Сдвиг вбок", Prefs.DX, 0, -80, 80)
 
