@@ -15,15 +15,19 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew && ./gradlew assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Uroki.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Uroki.apk && cp island/build/outputs/apk/debug/island-debug.apk Island.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Uroki-apk
-          path: Uroki.apk
+          name: apk
+          path: |
+            Uroki.apk
+            Island.apk
       # Выкладывает APK в Releases: ссылка .../releases/latest/download/Uroki.apk всегда ведёт на свежую версию
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Уроки (сборка ${{ github.run_number }})
-          files: Uroki.apk
+          name: Уроки и Остров (сборка ${{ github.run_number }})
+          files: |
+            Uroki.apk
+            Island.apk
           make_latest: true
