@@ -6,7 +6,7 @@ import android.media.session.MediaController
 
 object Prefs {
     const val W = "w"; const val H = "h"; const val DX = "dx"; const val DY = "dy"
-    const val CIRCLE = "circle"; const val MUSIC = "music"; const val CHARGE = "charge"; const val NOTIF = "notif"
+    const val CIRCLE = "circle"; const val STROKE = "stroke"; const val MUSIC = "music"; const val CHARGE = "charge"; const val NOTIF = "notif"
 
     private fun p(c: Context) = c.getSharedPreferences("island", Context.MODE_PRIVATE)
     fun int(c: Context, k: String, d: Int) = p(c).getInt(k, d)

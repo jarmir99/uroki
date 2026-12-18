@@ -165,8 +165,19 @@ class IslandService : AccessibilityService() {
         lp.x = (cx - curW / 2f).toInt().coerceIn(0, (sw - lp.width).coerceAtLeast(0))
         lp.y = top.toInt().coerceAtLeast(0)
         bg.cornerRadius = minOf(curH / 2f, dp(40f))
+        applyStroke()
         root.invalidateOutline()
         if (added) try { wm.updateViewLayout(root, lp) } catch (e: Exception) { }
+    }
+
+    /** Тонкая светлая обводка вокруг острова (0 — без обводки) */
+    private var strokeNow = -1
+    private fun applyStroke() {
+        val w = Prefs.int(this, Prefs.STROKE, 2)
+        if (w == strokeNow) return
+        strokeNow = w
+        if (w <= 0) bg.setStroke(0, Color.TRANSPARENT)
+        else bg.setStroke((w * resources.displayMetrics.density / 2f).toInt().coerceAtLeast(1), 0x66FFFFFF)
     }
 
     /** Вызывается из настроек, когда двигают ползунки */

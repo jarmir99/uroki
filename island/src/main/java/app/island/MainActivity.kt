@@ -196,6 +196,7 @@ class MainActivity : Activity() {
         subheader("Форма")
         val f = listCard()
         switchRow(f, "Круг", "Кружок вокруг камеры вместо капсулы", Prefs.CIRCLE, false)
+        sliderRow(f, "Обводка (0 — нет)", Prefs.STROKE, 2, 0, 6)
 
         subheader("Размер и положение")
         val s = listCard()
