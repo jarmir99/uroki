@@ -1,6 +1,7 @@
 package app.island
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.app.PendingIntent
@@ -31,12 +32,14 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class IslandService : AccessibilityService() {
 
@@ -74,6 +77,9 @@ class IslandService : AccessibilityService() {
     private lateinit var bPlay: ImageView
     private lateinit var vCharge: LinearLayout
     private lateinit var cPct: TextView
+    private lateinit var cBolt: ImageView
+    private var chargeAnim: ValueAnimator? = null
+    private var flashAnim: ValueAnimator? = null
     private lateinit var cBat: BatteryView
     private lateinit var vNotif: LinearLayout
     private lateinit var nIcon: ImageView
@@ -143,10 +149,16 @@ class IslandService : AccessibilityService() {
 
     private fun target(m: Mode): Pair<Float, Float> = when (m) {
         Mode.IDLE -> idleW() to idleH()
-        Mode.MUSIC, Mode.CHARGING -> (idleW() + dp(112f)) to idleH()
+        Mode.MUSIC, Mode.CHARGING -> compactW() to idleH()
         Mode.MUSIC_BIG -> (screenW() - dp(20f)) to dp(178f)
         Mode.NOTIF -> (screenW() - dp(20f)) to dp(78f)
     }
+
+    /** Ширина «вытянутого» острова: слева и справа от камеры хватает места */
+    private fun compactW() = maxOf(idleW() + dp(112f), camGap() + dp(170f))
+
+    /** Пустое место посередине, где стоит камера (чтобы она ничего не закрывала) */
+    private fun camGap(): Float = (cutout()?.width()?.toFloat() ?: dp(12f)) + dp(18f)
 
     /** Где фронтальная камера (вырез в экране) */
     private fun cutout(): Rect? = try {
@@ -323,9 +335,50 @@ class IslandService : AccessibilityService() {
         val lvl = bi?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val sc = bi?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val pct = if (lvl >= 0 && sc > 0) lvl * 100 / sc else 0
-        cPct.text = "$pct%"
-        cBat.level = pct / 100f
+        cPct.text = "0%"
+        cBat.level = 0f
         setMode(Mode.CHARGING)
+
+        // Проценты считаются с нуля, батарейка заполняется
+        chargeAnim?.cancel()
+        chargeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1300
+            startDelay = 250
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { a ->
+                val f = a.animatedValue as Float
+                cBat.level = pct / 100f * f
+                cPct.text = "${(pct * f).roundToInt()}%"
+            }
+            start()
+        }
+        // Молния «выпрыгивает»
+        cBolt.scaleX = 0f; cBolt.scaleY = 0f
+        cBolt.animate().scaleX(1f).scaleY(1f).setStartDelay(220).setDuration(500)
+            .setInterpolator(OvershootInterpolator(3f)).start()
+        flashStroke(GREEN)
+    }
+
+    /** Обводка вспыхивает цветом и плавно возвращается к обычной */
+    private fun flashStroke(color: Int) {
+        flashAnim?.cancel()
+        val base = Prefs.int(this, Prefs.STROKE, 2)
+        val wPx = (maxOf(base, 3) * resources.displayMetrics.density / 2f).toInt().coerceAtLeast(2)
+        val end = if (base > 0) 0x66FFFFFF else 0x00FFFFFF
+        flashAnim = ValueAnimator.ofObject(ArgbEvaluator(), color, color, end).apply {
+            duration = 1800
+            addUpdateListener { a ->
+                bg.setStroke(wPx, a.animatedValue as Int)
+                root.invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    strokeNow = -1
+                    applyStroke()
+                }
+            })
+            start()
+        }
     }
 
     // ---------- наполнение ----------
@@ -515,16 +568,28 @@ class IslandService : AccessibilityService() {
             addView(row3, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(8) })
         }
 
-        // Зарядка
-        cPct = tv(14f, GREEN, true)
+        // Зарядка, как на iPhone: слева молния и проценты, справа батарейка, посередине — камера
+        cBolt = ImageView(this).apply { setImageResource(R.drawable.ic_bolt); setColorFilter(GREEN) }
+        cPct = tv(15f, GREEN, true)
         cBat = BatteryView(this)
+        val cLeft = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            addView(cBolt, LinearLayout.LayoutParams(dpi(17), dpi(17)))
+            addView(cPct, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(3) })
+        }
+        val cRight = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            addView(cBat, LinearLayout.LayoutParams(dpi(28), dpi(14)))
+        }
         vCharge = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(16), 0, dpi(14), 0)
-            addView(tv(14f, GREEN, true).apply { text = "Зарядка" }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(cPct)
-            addView(cBat, LinearLayout.LayoutParams(dpi(27), dpi(13)).apply { marginStart = dpi(6) })
+            setPadding(dpi(12), 0, dpi(13), 0)
+            addView(cLeft, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(View(this@IslandService), LinearLayout.LayoutParams(camGap().toInt(), 1))
+            addView(cRight, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
         // Уведомление
