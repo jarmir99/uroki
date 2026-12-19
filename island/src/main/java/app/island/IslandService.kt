@@ -62,7 +62,8 @@ class IslandService : AccessibilityService() {
     private var notifIntent: PendingIntent? = null
 
     private val GRAY = 0xFF9A9AA0.toInt()
-    private val GREEN = 0xFF34C759.toInt()
+    private val GREEN = 0xFF30D158.toInt()
+    private val RED = 0xFFFF453A.toInt()
 
     // Содержимое разных состояний
     private lateinit var vMusic: LinearLayout
@@ -79,7 +80,8 @@ class IslandService : AccessibilityService() {
     private lateinit var bPlay: ImageView
     private lateinit var vCharge: LinearLayout
     private lateinit var cPct: TextView
-    private lateinit var cBolt: ImageView
+    private lateinit var cLabel: TextView
+    private lateinit var cRight: LinearLayout
     private var chargeAnim: ValueAnimator? = null
     private var flashAnim: ValueAnimator? = null
     private lateinit var cBat: BatteryView
@@ -153,7 +155,8 @@ class IslandService : AccessibilityService() {
 
     private fun target(m: Mode): Pair<Float, Float> = when (m) {
         Mode.IDLE -> idleW() to idleH()
-        Mode.MUSIC, Mode.CHARGING -> compactW() to idleH()
+        Mode.MUSIC -> compactW() to idleH()
+        Mode.CHARGING -> (screenW() - dp(22f)) to idleH()   // как на iPhone: почти во всю ширину
         Mode.MUSIC_BIG -> (screenW() - dp(20f)) to dp(178f)
         Mode.NOTIF -> (screenW() - dp(20f)) to dp(84f)
     }
@@ -354,28 +357,16 @@ class IslandService : AccessibilityService() {
         val lvl = bi?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val sc = bi?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val pct = if (lvl >= 0 && sc > 0) lvl * 100 / sc else 0
-        cPct.text = "0%"
-        cBat.level = 0f
+        val col = if (pct <= 20) RED else GREEN
+        cPct.text = "$pct %"
+        cPct.setTextColor(col)
+        cBat.color = col
+        cBat.level = pct / 100f
         setMode(Mode.CHARGING)
-
-        // Проценты считаются с нуля, батарейка заполняется
-        chargeAnim?.cancel()
-        chargeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1300
-            startDelay = 250
-            interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener { a ->
-                val f = a.animatedValue as Float
-                cBat.level = pct / 100f * f
-                cPct.text = "${(pct * f).roundToInt()}%"
-            }
-            start()
-        }
-        // Молния «выпрыгивает»
-        cBolt.scaleX = 0f; cBolt.scaleY = 0f
-        cBolt.animate().scaleX(1f).scaleY(1f).setStartDelay(220).setDuration(500)
-            .setInterpolator(OvershootInterpolator(3f)).start()
-        flashStroke(GREEN)
+        // Подписи плавно проявляются, когда остров уже растянулся
+        cLabel.alpha = 0f; cRight.alpha = 0f
+        cLabel.animate().alpha(1f).setStartDelay(260).setDuration(260).start()
+        cRight.animate().alpha(1f).setStartDelay(260).setDuration(260).start()
     }
 
     /** Обводка вспыхивает цветом и плавно возвращается к обычной */
@@ -606,26 +597,21 @@ class IslandService : AccessibilityService() {
             addView(row3, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(8) })
         }
 
-        // Зарядка, как на iPhone: слева молния и проценты, справа батарейка, посередине — камера
-        cBolt = ImageView(this).apply { setImageResource(R.drawable.ic_bolt); setColorFilter(GREEN) }
-        cPct = tv(15f, GREEN, true)
+        // Зарядка, как на iPhone: слева «Зарядка», справа проценты и батарейка, посередине — камера
+        cLabel = tv(14f, Color.WHITE, true).apply { text = "Зарядка" }
+        cPct = tv(14f, GREEN, true)
         cBat = BatteryView(this)
-        val cLeft = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            addView(cBolt, LinearLayout.LayoutParams(dpi(17), dpi(17)))
-            addView(cPct, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(3) })
-        }
-        val cRight = LinearLayout(this).apply {
+        cRight = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
-            addView(cBat, LinearLayout.LayoutParams(dpi(28), dpi(14)))
+            addView(cPct)
+            addView(cBat, LinearLayout.LayoutParams(dpi(27), dpi(13)).apply { marginStart = dpi(5) })
         }
         vCharge = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(12), 0, dpi(13), 0)
-            addView(cLeft, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            setPadding(dpi(16), 0, dpi(14), 0)
+            addView(cLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(View(this@IslandService), LinearLayout.LayoutParams(camGap().toInt(), 1))
             addView(cRight, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }

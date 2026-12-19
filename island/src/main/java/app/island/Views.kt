@@ -48,25 +48,32 @@ class ProgressLine(c: Context) : View(c) {
     }
 }
 
-/** Значок батарейки */
+/** Батарейка как на iPhone: тусклый корпус и яркая заливка того же цвета */
 class BatteryView(c: Context) : View(c) {
     private val s = resources.displayMetrics.density
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 1.4f * s; color = 0x99FFFFFF.toInt()
-    }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF34C759.toInt() }
-    private val nub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt() }
+    private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     var level = 0.5f
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
+    var color: Int = 0xFF30D158.toInt()
+        set(v) { field = v; invalidate() }
 
     override fun onDraw(cv: Canvas) {
-        val nw = 2f * s
-        val bodyR = width - nw - s
+        val dim = (color and 0x00FFFFFF) or 0x59000000
+        body.color = dim
+        fill.color = color
+        val nw = 2.2f * s
+        val bodyR = width - nw - 0.8f * s
         val h = height.toFloat()
-        cv.drawRoundRect(s / 2, s / 2, bodyR, h - s / 2, 3.5f * s, 3.5f * s, stroke)
-        val pad = 2.3f * s
-        val fw = (bodyR - pad - pad) * level
-        if (fw > 0) cv.drawRoundRect(pad, pad, pad + fw, h - pad, 2f * s, 2f * s, fill)
-        cv.drawRoundRect(bodyR + s * 0.6f, h * 0.32f, width.toFloat(), h * 0.68f, s, s, nub)
+        val r = h * 0.32f
+        cv.drawRoundRect(0f, 0f, bodyR, h, r, r, body)
+        val fw = bodyR * level
+        if (fw > 0) {
+            cv.save()
+            cv.clipRect(0f, 0f, fw, h)
+            cv.drawRoundRect(0f, 0f, bodyR, h, r, r, fill)
+            cv.restore()
+        }
+        cv.drawRoundRect(bodyR + 0.8f * s, h * 0.33f, width.toFloat(), h * 0.67f, s, s, body)
     }
 }
