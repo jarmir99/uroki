@@ -156,7 +156,7 @@ class IslandService : AccessibilityService() {
     private fun target(m: Mode): Pair<Float, Float> = when (m) {
         Mode.IDLE -> idleW() to idleH()
         Mode.MUSIC -> compactW() to idleH()
-        Mode.CHARGING -> (screenW() - dp(22f)) to idleH()   // как на iPhone: почти во всю ширину
+        Mode.CHARGING -> maxOf(compactW(), screenW() - dp(96f)) to maxOf(idleH() + dp(10f), dp(42f))   // толще и короче
         Mode.MUSIC_BIG -> (screenW() - dp(20f)) to dp(178f)
         Mode.NOTIF -> (screenW() - dp(20f)) to dp(84f)
     }
@@ -598,19 +598,19 @@ class IslandService : AccessibilityService() {
         }
 
         // Зарядка, как на iPhone: слева «Зарядка», справа проценты и батарейка, посередине — камера
-        cLabel = tv(14f, Color.WHITE, true).apply { text = "Зарядка" }
-        cPct = tv(14f, GREEN, true)
+        cLabel = tv(15f, Color.WHITE, true).apply { text = "Зарядка" }
+        cPct = tv(15f, GREEN, true)
         cBat = BatteryView(this)
         cRight = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
             addView(cPct)
-            addView(cBat, LinearLayout.LayoutParams(dpi(27), dpi(13)).apply { marginStart = dpi(5) })
+            addView(cBat, LinearLayout.LayoutParams(dpi(30), dpi(15)).apply { marginStart = dpi(6) })
         }
         vCharge = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpi(16), 0, dpi(14), 0)
+            setPadding(dpi(18), 0, dpi(16), 0)
             addView(cLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(View(this@IslandService), LinearLayout.LayoutParams(camGap().toInt(), 1))
             addView(cRight, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
