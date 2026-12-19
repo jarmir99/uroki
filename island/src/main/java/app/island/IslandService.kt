@@ -26,7 +26,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.TextUtils
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -83,7 +85,9 @@ class IslandService : AccessibilityService() {
     private lateinit var cBat: BatteryView
     private lateinit var vNotif: LinearLayout
     private lateinit var nIcon: ImageView
+    private lateinit var nApp: TextView
     private lateinit var nTitle: TextView
+    private var swiped = false
     private lateinit var nText: TextView
 
     private fun dp(v: Float) = v * resources.displayMetrics.density
@@ -151,7 +155,7 @@ class IslandService : AccessibilityService() {
         Mode.IDLE -> idleW() to idleH()
         Mode.MUSIC, Mode.CHARGING -> compactW() to idleH()
         Mode.MUSIC_BIG -> (screenW() - dp(20f)) to dp(178f)
-        Mode.NOTIF -> (screenW() - dp(20f)) to dp(78f)
+        Mode.NOTIF -> (screenW() - dp(20f)) to dp(84f)
     }
 
     /** Ширина «вытянутого» острова: слева и справа от камеры хватает места */
@@ -240,7 +244,9 @@ class IslandService : AccessibilityService() {
         fill(m)
         val show = viewFor(m)
         for (v in listOf<View>(vMusic, vMusicBig, vCharge, vNotif)) {
-            if (v !== show) { v.animate().cancel(); v.alpha = 0f; v.visibility = View.GONE }
+            v.animate().cancel()
+            v.translationX = 0f; v.translationY = 0f
+            if (v !== show) { v.alpha = 0f; v.visibility = View.GONE }
         }
         val (tw, th) = target(m)
         anim?.cancel()
@@ -287,6 +293,17 @@ class IslandService : AccessibilityService() {
         }
     }
 
+    /** Скрыть по смахиванию: содержимое улетает, остров сжимается */
+    private fun dismiss(dir: Int) {
+        val v = viewFor(mode)
+        if (v != null) {
+            v.animate().cancel()
+            v.animate().alpha(0f).translationX(dp(60f) * dir).translationY(if (dir == 0) -dp(14f) else 0f)
+                .setStartDelay(0).setDuration(160).start()
+        }
+        h.postDelayed({ setMode(baseMode()) }, 90)
+    }
+
     private fun keepOpen() {
         h.removeCallbacks(backToBase)
         if (mode == Mode.MUSIC_BIG) h.postDelayed(backToBase, 8000)
@@ -313,8 +330,10 @@ class IslandService : AccessibilityService() {
         }
     }
 
-    fun onNotification(title: String, text: String, icon: Drawable?, pi: PendingIntent?) {
+    fun onNotification(app: String, title: String, text: String, icon: Drawable?, pi: PendingIntent?) {
         if (!::root.isInitialized || hidden || !Prefs.bool(this, Prefs.NOTIF)) return
+        nApp.text = app
+        nApp.visibility = if (app.isBlank()) View.GONE else View.VISIBLE
         nTitle.text = title
         nText.text = text
         nText.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
@@ -491,7 +510,25 @@ class IslandService : AccessibilityService() {
         root = FrameLayout(this).apply {
             background = bg
             clipToOutline = true
+            // Смахивание вверх или в сторону — скрыть уведомление / свернуть остров
+            val gd = GestureDetector(this@IslandService, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent) = true
+                override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                    val dy = e2.rawY - (e1?.rawY ?: e2.rawY)
+                    val dx = e2.rawX - (e1?.rawX ?: e2.rawX)
+                    val up = vy < -400 && dy < -dp(12f)
+                    val side = kotlin.math.abs(vx) > 600 && kotlin.math.abs(dx) > dp(30f)
+                    if ((up || side) && mode != Mode.IDLE && mode != Mode.MUSIC) {
+                        swiped = true
+                        dismiss(if (side) (if (dx > 0) 1 else -1) else 0)
+                        return true
+                    }
+                    return false
+                }
+            })
+            setOnTouchListener { _, ev -> gd.onTouchEvent(ev); false }
             setOnClickListener {
+                if (swiped) { swiped = false; return@setOnClickListener }
                 when (mode) {
                     Mode.IDLE -> bounce()
                     Mode.MUSIC -> setMode(Mode.MUSIC_BIG)
@@ -500,6 +537,7 @@ class IslandService : AccessibilityService() {
                 }
             }
             setOnLongClickListener {
+                if (swiped) { swiped = false; return@setOnLongClickListener true }
                 // Долгое нажатие — открыть настройки острова
                 startActivity(Intent(this@IslandService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 true
@@ -594,11 +632,12 @@ class IslandService : AccessibilityService() {
 
         // Уведомление
         nIcon = roundImg(46, 23f)
+        nApp = tv(11.5f, GRAY)
         nTitle = tv(15f, Color.WHITE, true)
         nText = tv(14f, GRAY)
         val nTexts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(nTitle); addView(nText)
+            addView(nApp); addView(nTitle); addView(nText)
         }
         vNotif = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

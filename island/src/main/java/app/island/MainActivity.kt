@@ -211,7 +211,7 @@ class MainActivity : Activity() {
         row(t, "Показать уведомление", "Так остров покажет сообщение") {
             val svc = Island.service
             if (svc == null) toast("Сначала включи остров в спецвозможностях")
-            else svc.onNotification("Остров", "Так выглядит уведомление ✨", applicationInfo.loadIcon(packageManager), null)
+            else svc.onNotification("Остров", "Проверка", "Так выглядит уведомление ✨ Смахни вверх, чтобы скрыть", applicationInfo.loadIcon(packageManager), null)
         }
         row(t, "Показать зарядку", "Анимация подключения зарядки") {
             val svc = Island.service

@@ -91,6 +91,7 @@ class NotifService : NotificationListenerService() {
         pick()
         val n = sbn.notification ?: return
         if (sbn.packageName == packageName || sbn.isOngoing) return
+        if (sbn.packageName == "android" || sbn.packageName == "com.android.systemui") return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if (n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return
         if (n.category == Notification.CATEGORY_TRANSPORT || n.category == Notification.CATEGORY_PROGRESS ||
@@ -100,12 +101,18 @@ class NotifService : NotificationListenerService() {
         val text = (n.extras.getCharSequence(Notification.EXTRA_TEXT)
             ?: n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
+        // Сводки вида «Ещё 2 уведомления» — не настоящие сообщения, пропускаем
+        val summary = Regex("^(ещё|еще|\\+)\\s*\\d+", RegexOption.IGNORE_CASE)
+        if (summary.containsMatchIn(title.trim()) || summary.containsMatchIn(text.trim()) && title.isBlank()) return
         val sig = "${sbn.key}|$title|$text"
         if (sig == lastSig) return
         lastSig = sig
 
         val icon: Drawable? = (try { n.getLargeIcon()?.loadDrawable(this) } catch (e: Exception) { null })
             ?: (try { packageManager.getApplicationIcon(sbn.packageName) } catch (e: Exception) { null })
-        Island.service?.onNotification(title, text, icon, n.contentIntent)
+        val app = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+        } catch (e: Exception) { "" }
+        Island.service?.onNotification(app, title, text, icon, n.contentIntent)
     }
 }
