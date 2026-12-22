@@ -99,8 +99,13 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
     def state():
         f = conn({"t": "hello", "token": "testtoken"}); wait(f, "welcome"); return wait(f, "state")
     print("during call", state()); assert state()["muted"]
-    got.clear(); sd.play((9000 * np.sin(2 * np.pi * 660 * np.arange(144000) / 48000)).astype("int16"), 48000); time.sleep(2)
-    lb = b"".join(got[-60:]); print("PC SOUND hz,peak", freq(lb)); assert abs(freq(lb)[0] - 660) < 15; sd.wait()
+    import wave, winsound
+    with wave.open("t.wav", "wb") as wv:
+        wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(48000); wv.writeframes((9000 * np.sin(2 * np.pi * 660 * np.arange(240000) / 48000)).astype("<i2").tobytes())
+    winsound.PlaySound("t.wav", winsound.SND_FILENAME | winsound.SND_ASYNC); time.sleep(1); got.clear(); t0 = time.time(); time.sleep(3)
+    lb = b"".join(got); x = np.frombuffer(lb, "<i2").astype(float); el = time.time() - t0
+    print("PC SOUND hz,peak", freq(lb), "received sec", len(x) / 48000, "of", round(el, 2), "clicks", int((np.abs(np.diff(x)) > 1600).sum()), "zeros", int((x == 0).sum()))
+    assert abs(freq(lb)[0] - 660) < 10
     run = False; v.close(); a.close(); time.sleep(4); print("after call", state(), "alive", p.poll() is None)
 finally:
     print(open(os.path.join(d, "log.txt"), encoding="utf8").read()); p.kill()
