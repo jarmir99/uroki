@@ -1,93 +1,16 @@
-name: Deck
-on:
-  push:
-    branches: [deck]
-  workflow_dispatch:
-permissions:
-  contents: write
+name: Diag
+on: { push: { branches: [deck-diag] } }
+permissions: { contents: read }
 jobs:
-  pc:
+  d:
     runs-on: windows-latest
-    permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 8.0.x }
-      - uses: actions/checkout@v4
-        with: { repository: tshino/softcam, ref: 35349254167528884873e41c0b7e6b1939c74d26, path: softcam-src }
-      - uses: microsoft/setup-msbuild@v2
-      - name: Собрать виртуальную камеру
-        shell: pwsh
+      - uses: LABSN/sound-ci-helpers@v1
+      - run: pip install pyaudiowpatch pycaw numpy
+      - shell: pwsh
         run: |
-          $f = 'softcam-src/src/softcam/softcam.cpp'
-          (Get-Content $f -Raw).Replace('DirectShow Softcam','Deck Camera').Replace('0xaef3b972, 0x5fa5, 0x4647, 0x95, 0x71, 0x35, 0x8e, 0xb4, 0x72, 0xbc, 0x9e','0x6d1f2a84, 0x3c0b, 0x4e6d, 0x9a, 0x57, 0xd2, 0x41, 0x7e, 0x08, 0xb3, 0x5c') | Set-Content $f
-          # статический runtime: без зависимости от Visual C++ Redistributable
-          '<Project><ItemDefinitionGroup><ClCompile><RuntimeLibrary>MultiThreaded</RuntimeLibrary></ClCompile></ItemDefinitionGroup></Project>' | Set-Content softcam-src/Directory.Build.targets
-          $p = 'softcam-src/src/softcam/softcam.vcxproj'; (Get-Content $p -Raw).Replace('msvcrt.lib;','') | Set-Content $p
-          msbuild softcam-src/softcam.sln -t:softcam -p:Configuration=Release -p:Platform=x64 -v:minimal
-          if ($LASTEXITCODE) { exit 1 }
-          copy softcam-src/x64/Release/softcam.dll deck-pc/softcam.dll
-          pip install -q pefile
-          python -c "import pefile; d=[e.dll.decode() for e in pefile.PE('deck-pc/softcam.dll').DIRECTORY_ENTRY_IMPORT]; print(d); assert not any('140' in x for x in d)"
-          if ($LASTEXITCODE) { exit 1 }
-      - run: dotnet publish deck-pc -c Release -o out
-      - run: pip install pillow imageio-ffmpeg sounddevice numpy
-      - uses: LABSN/sound-ci-helpers@v1 # виртуальная звуковая карта, чтобы проверить громкость
-        continue-on-error: true
-      - name: Разрешить чтение уведомлений (как в обычной Windows)
-        shell: pwsh
-        run: |
-          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in 'userNotificationListener','userNotificationListener\NonPackaged','microphone','microphone\NonPackaged') {
+          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in 'microphone','microphone\NonPackaged') {
             $k = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$n"
-            Write-Host $k (Get-ItemProperty $k -ErrorAction SilentlyContinue).Value
             New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow } }
-      - run: python deck-pc/test/test_pc.py out/DeckPC.exe
-        env: { PYTHONIOENCODING: utf-8, PYTHONUTF8: 1 }
-        timeout-minutes: 5
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: pc, path: "out/DeckPC.exe\n*.png" }
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew :deck:assembleDebug
-      - run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          pip install pillow --break-system-packages
-      - uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 15
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
-          script: bash deck/test/shots.sh
-      - run: cp deck/build/outputs/apk/debug/deck-debug.apk Deck.apk
-        if: always()
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: android, path: "Deck.apk\nshots" }
-  release:
-    needs: [pc, android]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-      - run: |
-          mkdir -p t && cp android/shots/*.png pc/*.png t/ 2>/dev/null || true
-          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v3.apk
-          [ -f pc/out/DeckPC.exe ] && cp pc/out/DeckPC.exe DeckPC_v3.exe
-          ls -lR
-      # черновая проверка: скриншоты с эмулятора и Windows
-      - uses: softprops/action-gh-release@v2
-        with: { tag_name: deck-test, name: "Deck: проверка сборки", files: "t/*.png", prerelease: true, make_latest: false }
-      - uses: softprops/action-gh-release@v2
-        if: needs.pc.result == 'success' && needs.android.result == 'success'
-        with: { tag_name: deck-v3, name: "Deck v3", files: "Deck_v3.apk\nDeckPC_v3.exe", make_latest: false }
+      - run: python diag.py
