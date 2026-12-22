@@ -96,7 +96,7 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
                 print("MIC", q["hostapi"], "hz,peak", freq(m[48000:]))
             except Exception as e: print("rec", i, e)
     assert m, "no mic"
-    lb = b"".join(got[-60:]); print("LOOPBACK hz,peak", freq(lb), "sec", len(b"".join(got)) / 96000)
-    run = False; v.close(); a.close(); time.sleep(1); print("alive", p.poll() is None)
+    lb = b"".join(got[-60:]); assert abs(freq(lb)[0] - 440) < 15, freq(lb); print("LOOPBACK hz,peak", freq(lb), "sec", len(b"".join(got)) / 96000)
+    run = False; v.close(); a.close(); time.sleep(3); print("alive", p.poll() is None)
 finally:
     print(open(os.path.join(d, "log.txt"), encoding="utf8").read()); p.kill()

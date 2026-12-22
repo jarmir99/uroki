@@ -164,7 +164,7 @@ static class CallAudio
         BufferedWaveProvider? buf = null;
         WasapiLoopbackCapture? cap = null;
         MMDevice? def = null;
-        bool mutedByUs = false;
+        bool silenced = false, wasMuted = false;
         var queue = System.Threading.Channels.Channel.CreateBounded<byte[]>(
             new System.Threading.Channels.BoundedChannelOptions(12) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest });
         try
@@ -192,7 +192,9 @@ static class CallAudio
                 };
                 cap.StartRecording();
                 // чтобы микрофон телефона не слышал динамики ноутбука, глушим их на время звонка
-                if (!IsCable(def) && !def.AudioEndpointVolume.Mute) { def.AudioEndpointVolume.Mute = true; mutedByUs = true; }
+                wasMuted = def.AudioEndpointVolume.Mute;
+                def.AudioEndpointVolume.Mute = true;
+                silenced = true;
             }
 
             var send = Task.Run(async () =>
@@ -207,7 +209,7 @@ static class CallAudio
             {
                 // на части звуковых карт выключенный звук глушит и копию: тогда возвращаем его
                 var silent = 0;
-                while (mutedByUs && !stop.IsCancellationRequested)
+                while (silenced && !stop.IsCancellationRequested)
                 {
                     await Task.Delay(300);
                     try
@@ -219,7 +221,7 @@ static class CallAudio
                         silent = playing && Environment.TickCount64 - Interlocked.Read(ref lastSound) > 1200 ? silent + 1 : 0;
                         if (silent < 4) continue;
                         def.AudioEndpointVolume.Mute = false;
-                        mutedByUs = false;
+                        silenced = false;
                         Log.Write("loopback silent when muted, unmuted");
                     }
                     catch { return; }
@@ -240,7 +242,7 @@ static class CallAudio
             stop.Cancel();
             try { cap?.StopRecording(); cap?.Dispose(); } catch { }
             try { mic?.Dispose(); } catch { }
-            try { if (mutedByUs) def!.AudioEndpointVolume.Mute = false; } catch { }
+            try { if (cap != null) def!.AudioEndpointVolume.Mute = wasMuted; } catch { }
             def?.Dispose();
         }
     }
