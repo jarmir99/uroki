@@ -1,7 +1,8 @@
 import pyaudiowpatch as pa, numpy as np, time, threading
 from pycaw.pycaw import AudioUtilities
-d = AudioUtilities.GetSpeakers(); v = d.EndpointVolume
-A = pa.PyAudio(); w = A.get_host_api_info_by_type(pa.paWASAPI); o = A.get_device_info_by_index(w["defaultOutputDevice"]); print(o["name"])
+d = next(x for x in AudioUtilities.GetAllDevices() if x.FriendlyName and "Scream" in x.FriendlyName); v = d.EndpointVolume
+A = pa.PyAudio(); w = A.get_host_api_info_by_type(pa.paWASAPI); devs = [A.get_device_info_by_index(i) for i in range(A.get_device_count())]; outs = [x for x in devs if x["hostApi"] == w["index"] and x["maxOutputChannels"]]; print([x["name"] for x in outs], "default", devs[w["defaultOutputDevice"]]["name"])
+o = next(x for x in outs if "Scream" in x["name"])
 lb = next(x for x in A.get_loopback_device_info_generator() if o["name"] in x["name"]); print(lb["name"], lb["maxInputChannels"], lb["defaultSampleRate"])
 def test(order, mute, vol):
     v.SetMute(mute, None); v.SetMasterVolumeLevelScalar(vol, None)
