@@ -25,7 +25,9 @@ jobs:
           msbuild softcam-src/softcam.sln -t:softcam -p:Configuration=Release -p:Platform=x64 -v:minimal
           if ($LASTEXITCODE) { exit 1 }
           copy softcam-src/x64/Release/softcam.dll deck-pc/softcam.dll
-          if ((Get-Content deck-pc/softcam.dll -Raw) -match 'VCRUNTIME140') { Write-Host 'НУЖЕН VC REDIST'; exit 1 }
+          pip install -q pefile
+          python -c "import pefile; d=[e.dll.decode() for e in pefile.PE('deck-pc/softcam.dll').DIRECTORY_ENTRY_IMPORT]; print(d); assert not any('140' in x for x in d)"
+          if ($LASTEXITCODE) { exit 1 }
       - run: dotnet publish deck-pc -c Release -o out
       - run: pip install pillow imageio-ffmpeg
       - uses: LABSN/sound-ci-helpers@v1 # виртуальная звуковая карта, чтобы проверить громкость
@@ -63,6 +65,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
           script: bash deck/test/shots.sh
       - run: cp deck/build/outputs/apk/debug/deck-debug.apk Deck.apk
         if: always()
