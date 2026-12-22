@@ -44,6 +44,7 @@ class PairForm : Form
     static readonly Color Bg = Color.FromArgb(12, 12, 13), Dim = Color.FromArgb(140, 140, 146);
     readonly Server _server;
     readonly Label _status, _code, _ip;
+    readonly LinkLabel _access;
 
     public PairForm(Server server)
     {
@@ -51,7 +52,7 @@ class PairForm : Form
         Text = "Deck";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(340, 330);
+        ClientSize = new Size(340, 370);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -74,6 +75,11 @@ class PairForm : Form
         Controls.Add(test);
         Add("Окно можно закрыть: Deck останется возле часов", 28, 294, 300, 20, 8, Dim);
 
+        _access = new LinkLabel { Text = "Windows не даёт читать уведомления. Разрешить", Bounds = new Rectangle(28, 324, 300, 24), Font = new Font("Segoe UI", 9), LinkColor = Coral, ActiveLinkColor = Color.White, Visible = false };
+        _access.LinkClicked += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:privacy-notifications") { UseShellExecute = true });
+        Controls.Add(_access);
+
+        ClaudeWatcher.Changed += () => { if (IsHandleCreated) BeginInvoke(Refill); };
         server.Changed += () => { if (IsHandleCreated) BeginInvoke(Refill); };
         Refill();
     }
@@ -90,6 +96,7 @@ class PairForm : Form
         _status.Text = _server.Error ?? (_server.Connected > 0 ? "Телефон подключён" : "Жду телефон");
         _status.ForeColor = _server.Error != null ? Coral : _server.Connected > 0 ? Color.White : Dim;
         _code.Text = _server.Code[..3] + " " + _server.Code[3..];
+        _access.Visible = ClaudeWatcher.Status is not ("" or "Allowed");
         _ip.Text = "IP: " + LocalIp();
     }
 

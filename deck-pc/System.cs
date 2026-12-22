@@ -105,6 +105,7 @@ static class Apps
 static class ClaudeWatcher
 {
     public static string Status { get; private set; } = "";
+    public static event Action? Changed;
     static readonly Regex Browser = new("chrome|chromium|edge|firefox|opera|brave|vivaldi|yandex|яндекс|браузер|browser|kedrux|aurora",
         RegexOptions.IgnoreCase);
 
@@ -113,10 +114,15 @@ static class ClaudeWatcher
         try
         {
             var l = UserNotificationListener.Current;
-            var access = await l.RequestAccessAsync();
-            Status = access.ToString();
-            Log.Write("notifications access: " + access);
-            if (access != UserNotificationListenerAccessStatus.Allowed) return;
+            while (true)
+            {
+                var access = await l.RequestAccessAsync();
+                if (access.ToString() != Status) Log.Write("notifications access: " + access);
+                Status = access.ToString();
+                Changed?.Invoke();
+                if (access == UserNotificationListenerAccessStatus.Allowed) break;
+                await Task.Delay(5000); // ждём, пока доступ включат в параметрах Windows
+            }
 
             HashSet<uint>? seen = null;
             while (true)
@@ -133,7 +139,7 @@ static class ClaudeWatcher
                 await Task.Delay(700);
             }
         }
-        catch (Exception e) { Status = "Error"; Log.Write("listener: " + e.Message); }
+        catch (Exception e) { Status = "Error"; Changed?.Invoke(); Log.Write("listener: " + e.Message); }
     });
 
     static string? Match(UserNotification n)

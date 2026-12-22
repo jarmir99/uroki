@@ -8,12 +8,22 @@ permissions:
 jobs:
   pc:
     runs-on: windows-latest
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
       - run: dotnet publish deck-pc -c Release -o out
       - run: pip install pillow
+      - uses: LABSN/sound-ci-helpers@v1 # виртуальная звуковая карта, чтобы проверить громкость
+        continue-on-error: true
+      - name: Разрешить чтение уведомлений (как в обычной Windows)
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in '','\NonPackaged') {
+            $k = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener$n"
+            Write-Host $k (Get-ItemProperty $k -ErrorAction SilentlyContinue).Value
+            New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow } }
       - run: python deck-pc/test/test_pc.py out/DeckPC.exe
         env: { PYTHONIOENCODING: utf-8, PYTHONUTF8: 1 }
         timeout-minutes: 5

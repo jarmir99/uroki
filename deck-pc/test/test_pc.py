@@ -25,6 +25,14 @@ try:
         send(f, {"t": "icon", "id": a["id"]}); m = wait(f, "icon"); b = base64.b64decode(m["png"]); ok += b[:4] == b"\x89PNG"
         if ok == 1 and b: open("icon.png", "wb").write(b)
     print("icons ok", ok); assert ok
+    try:
+        from PIL import ImageGrab; ImageGrab.grab().save("desktop.png")
+    except Exception as e: print("shot", e)
+    for v in (.3, .7):
+        send(f, {"t": "vol", "v": v})
+        try: print("volume", v, wait(f, "state"))
+        except Exception as e: print("VOLUME FAIL", e)
+    send(f, {"t": "mute"}); print("mute", wait(f, "state"))
     calc = next(a for a in apps if "character map" in a["name"].lower() or "wordpad" in a["name"].lower() or a["name"].lower() in ("notepad", "registry editor", "paint"))
     print("launch", calc); before = subprocess.run(["tasklist"], capture_output=True, text=True, errors="ignore").stdout
     send(f, {"t": "launch", "id": calc["id"]}); time.sleep(6)
@@ -46,8 +54,5 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
             time.sleep(.5)
         else: print("TOAST NOT CAUGHT")
     except Exception as e: print("toast", e)
-    try:
-        from PIL import ImageGrab; ImageGrab.grab().save("desktop.png")
-    except Exception as e: print("shot", e)
 finally:
     print(open(os.path.join(d, "log.txt"), encoding="utf8").read()); p.kill()

@@ -3,6 +3,7 @@ mkdir -p shots
 python3 deck/test/fake_pc.py > shots/fake.log 2>&1 &
 sleep 2
 adb install -r deck/build/outputs/apk/debug/deck-debug.apk
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system screen_off_timeout 1800000
 shot() { adb exec-out screencap -p > shots/$1.png; }
 adb shell am start -W -n com.deck.app/.MainActivity; sleep 8; shot 1_pair
