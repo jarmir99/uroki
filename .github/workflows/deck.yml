@@ -16,7 +16,7 @@ jobs:
           $sys = (Get-ChildItem scream -Recurse -Filter Scream.sys | ? FullName -match 'x64' | select -First 1)
           $cert = (Get-AuthenticodeSignature $sys.FullName).SignerCertificate
           foreach ($n in 'Root','TrustedPublisher') { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store $n,'LocalMachine'; $st.Open('ReadWrite'); $st.Add($cert); $st.Close() }
-          $dc = Get-ChildItem scream -Recurse -Filter devcon*.exe | select -First 1
+          $dc = Get-ChildItem scream -Recurse -Filter devcon-x64.exe | select -First 1
           & $dc.FullName install (Join-Path $sys.DirectoryName 'Scream.inf') '*Scream'
           Start-Sleep 5; Get-CimInstance Win32_SoundDevice | ft Name,Status
       - run: pip install pyaudiowpatch pycaw numpy
