@@ -8,3 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = "Uroki"
 include(":app")
 include(":island")
+include(":deck")
