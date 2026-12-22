@@ -126,7 +126,7 @@ static class CallAudio
     static MMDevice? FindCable(MMDeviceEnumerator en)
     {
         var all = en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).Where(IsCable).ToList();
-        return all.FirstOrDefault(d => d.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault();
+        return all.FirstOrDefault(d => d.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault(d => !d.FriendlyName.Contains("16 Ch")) ?? all.FirstOrDefault();
     }
     static bool IsCable(MMDevice d) => d.FriendlyName.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase);
 

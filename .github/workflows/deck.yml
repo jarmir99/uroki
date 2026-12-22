@@ -31,14 +31,14 @@ jobs:
           python -c "import pefile; d=[e.dll.decode() for e in pefile.PE('deck-pc/softcam.dll').DIRECTORY_ENTRY_IMPORT]; print(d); assert not any('140' in x for x in d)"
           if ($LASTEXITCODE) { exit 1 }
       - run: dotnet publish deck-pc -c Release -o out
-      - run: pip install pillow imageio-ffmpeg
+      - run: pip install pillow imageio-ffmpeg sounddevice numpy
       - uses: LABSN/sound-ci-helpers@v1 # виртуальная звуковая карта, чтобы проверить громкость
         continue-on-error: true
       - name: Разрешить чтение уведомлений (как в обычной Windows)
         shell: pwsh
         run: |
-          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in '','\NonPackaged') {
-            $k = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userNotificationListener$n"
+          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in 'userNotificationListener','userNotificationListener\NonPackaged','microphone','microphone\NonPackaged') {
+            $k = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$n"
             Write-Host $k (Get-ItemProperty $k -ErrorAction SilentlyContinue).Value
             New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow } }
       - run: python deck-pc/test/test_pc.py out/DeckPC.exe

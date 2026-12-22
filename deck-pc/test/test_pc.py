@@ -86,8 +86,16 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
         n = len(pcm) // 2; x = struct.unpack("<%dh" % n, pcm[:n * 2]); z = sum(1 for q, w in zip(x, x[1:]) if q < 0 <= w); return round(z * 48000 / n), max(map(abs, x))
     print(subprocess.run([ff, "-hide_banner", "-y", "-f", "dshow", "-i", "video=Deck Camera", "-frames:v", "1", "camera.png"], capture_output=True, text=True, errors="ignore", timeout=30).stderr[-600:])
     c = Image.open("camera.png").convert("RGB"); print("CAMERA", c.size, c.getpixel((100, 100)), c.getpixel((1200, 100)), c.getpixel((1200, 700)))
-    r = subprocess.run([ff, "-hide_banner", "-y", "-f", "dshow", "-i", "audio=CABLE Output (VB-Audio Virtual Cable)", "-t", "2", "-ac", "1", "-ar", "48000", "-f", "s16le", "mic.raw"], capture_output=True, text=True, errors="ignore", timeout=30)
-    print(r.stderr[-300:]); m = open("mic.raw", "rb").read(); print("MIC hz,peak", freq(m[48000:]))
+    import sounddevice as sd
+    print(sd.query_devices())
+    m = None
+    for i, q in enumerate(sd.query_devices()):
+        if q["max_input_channels"] and "CABLE Output" in q["name"] and m is None:
+            try:
+                r = sd.rec(96000, samplerate=48000, channels=1, dtype="int16", device=i); sd.wait(); m = r.tobytes()
+                print("MIC", q["hostapi"], "hz,peak", freq(m[48000:]))
+            except Exception as e: print("rec", i, e)
+    assert m, "no mic"
     lb = b"".join(got[-60:]); print("LOOPBACK hz,peak", freq(lb), "sec", len(b"".join(got)) / 96000)
     run = False; v.close(); a.close(); time.sleep(1); print("alive", p.poll() is None)
 finally:
