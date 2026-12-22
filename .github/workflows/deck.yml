@@ -3,7 +3,7 @@ on: { push: { branches: [deck-diag] } }
 permissions: { contents: read }
 jobs:
   d:
-    runs-on: windows-2022
+    runs-on: windows-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,9 @@ jobs:
             $c = (Get-AuthenticodeSignature $f).SignerCertificate; Write-Host 'scream cert' $f $c.Subject $c.NotAfter
             if ($c) { foreach ($n in 'Root','TrustedPublisher') { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store $n,'LocalMachine'; $st.Open('ReadWrite'); $st.Add($c); $st.Close() } } }
           $dc = Get-ChildItem scream -Recurse -Filter devcon-x64.exe | select -First 1
+          $now = Get-Date; Set-Date '2023-07-01' | Out-Null
           $q = Start-Process $dc.FullName -ArgumentList 'install',(Join-Path $sys.DirectoryName 'Scream.inf'),'*Scream' -PassThru -NoNewWindow; Write-Host 'scream devcon done' $q.WaitForExit(60000)
+          Set-Date $now.AddSeconds(30) | Out-Null
           pip install -q pillow; python -c "from PIL import ImageGrab as g; g.grab().save('s.png')"
           Start-Sleep 5; Get-CimInstance Win32_SoundDevice | ft Name,Status
       - run: pip install pyaudiowpatch pycaw numpy
