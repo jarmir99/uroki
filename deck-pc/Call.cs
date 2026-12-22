@@ -182,6 +182,7 @@ static class CallAudio
             if (!IsCable(def) || AllowCable)
             {
                 cap = new WasapiLoopbackCapture(def);
+                Log.Write("loopback: " + def.FriendlyName + " " + cap.WaveFormat);
                 var conv = new ToMono48(cap.WaveFormat);
                 cap.DataAvailable += (_, e) =>
                 {
@@ -293,17 +294,17 @@ static class CallAudio
         {
             var n = len / (_ch * _bytes);
             peak = 0;
-            var use = Math.Min(_ch, 2);
+            var div = Math.Min(_ch, 2);
             var o = new List<byte>((int)(n / _step + 2) * 2);
             for (var i = 0; i < n; i++)
             {
                 float v = 0;
-                for (var c = 0; c < use; c++)
+                for (var c = 0; c < _ch; c++)
                 {
                     var p = (i * _ch + c) * _bytes;
                     v += _float ? BitConverter.ToSingle(b, p) : BitConverter.ToInt16(b, p) / 32768f;
                 }
-                v /= use;
+                v /= div; // складываем все каналы: голос может идти только в центральный
                 peak = Math.Max(peak, Math.Abs(v));
                 while (_pos < 1)
                 {
