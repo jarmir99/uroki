@@ -4,6 +4,7 @@ permissions: { contents: read }
 jobs:
   d:
     runs-on: windows-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: LABSN/sound-ci-helpers@v1
@@ -14,10 +15,12 @@ jobs:
           Expand-Archive scream.zip scream
           Get-ChildItem scream -Recurse -Name
           $sys = (Get-ChildItem scream -Recurse -Filter Scream.sys | ? FullName -match 'x64' | select -First 1)
-          $cert = (Get-AuthenticodeSignature $sys.FullName).SignerCertificate
-          foreach ($n in 'Root','TrustedPublisher') { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store $n,'LocalMachine'; $st.Open('ReadWrite'); $st.Add($cert); $st.Close() }
+          foreach ($f in $sys.FullName, (Join-Path $sys.DirectoryName 'scream.cat')) {
+            $c = (Get-AuthenticodeSignature $f).SignerCertificate; Write-Host 'scream cert' $f $c.Subject $c.NotAfter
+            if ($c) { foreach ($n in 'Root','TrustedPublisher') { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store $n,'LocalMachine'; $st.Open('ReadWrite'); $st.Add($c); $st.Close() } } }
           $dc = Get-ChildItem scream -Recurse -Filter devcon-x64.exe | select -First 1
-          & $dc.FullName install (Join-Path $sys.DirectoryName 'Scream.inf') '*Scream'
+          $q = Start-Process $dc.FullName -ArgumentList 'install',(Join-Path $sys.DirectoryName 'Scream.inf'),'*Scream' -PassThru -NoNewWindow; Write-Host 'scream devcon done' $q.WaitForExit(60000)
+          pip install -q pillow; python -c "from PIL import ImageGrab as g; g.grab().save('s.png')"
           Start-Sleep 5; Get-CimInstance Win32_SoundDevice | ft Name,Status
       - run: pip install pyaudiowpatch pycaw numpy
       - shell: pwsh
