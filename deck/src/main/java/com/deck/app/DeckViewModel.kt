@@ -36,6 +36,7 @@ class DeckViewModel(app: Application) : AndroidViewModel(app) {
         printer.connect(printerConfig.value)
         viewModelScope.launch {
             pc.claude.collect { text ->
+                if (screen.value == Screen.CALL) return@collect // во время звонка не мешаем
                 claudeAlert.value = text
                 if (claudeSound.value) signal()
             }

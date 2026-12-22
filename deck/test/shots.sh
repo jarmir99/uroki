@@ -3,6 +3,7 @@ mkdir -p shots
 python3 deck/test/fake_pc.py > shots/fake.log 2>&1 &
 sleep 2
 adb install -r deck/build/outputs/apk/debug/deck-debug.apk
+adb shell pm grant com.deck.app android.permission.CAMERA; adb shell pm grant com.deck.app android.permission.RECORD_AUDIO
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system screen_off_timeout 1800000
 shot() { adb exec-out screencap -p > shots/$1.png; }
@@ -27,7 +28,7 @@ def tap(desc,name):
     if not m: print("no",desc); return
     a,b,c,d=map(int,m.groups()); subprocess.run(f"adb shell input tap {(a+c)//2} {(b+d)//2}",shell=True); time.sleep(3)
     if name: open(f"shots/{name}.png","wb").write(subprocess.run("adb exec-out screencap -p",shell=True,capture_output=True).stdout)
-tap("Проводник",None); tap("Добавить программу","3_picker"); tap("Назад",None); tap("Настройки","4_settings"); tap("Назад",None); tap("Принтер","5_printer"); tap("Назад",None)
+tap("Проводник",None); tap("Добавить программу","3_picker"); tap("Назад",None); tap("Настройки","4_settings"); tap("Назад",None); tap("Принтер","5_printer"); tap("Назад",None); tap("Звонок","7_call"); time.sleep(6); tap("Микрофон","8_call_mute"); tap("Отключить A34",None)
 P
 S=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${S%x*}; H=${S#*x}; [ $W -lt $H ] && { t=$W; W=$H; H=$t; }
 adb shell input swipe $((W-130)) $((H*5/10)) $((W-130)) $((H*2/10)) 600; sleep 1

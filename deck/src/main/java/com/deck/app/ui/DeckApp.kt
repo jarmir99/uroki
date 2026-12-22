@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.app.DeckViewModel
 
-enum class Screen { HOME, PICKER, PRINTER, SETTINGS }
+enum class Screen { HOME, PICKER, PRINTER, CALL, SETTINGS }
 
 @Composable
 fun DeckApp(vm: DeckViewModel) {
@@ -62,10 +62,11 @@ fun DeckApp(vm: DeckViewModel) {
                 Screen.HOME -> if (pc.isValid) HomeScreen(vm) else PairScreen(vm)
                 Screen.PICKER -> PickerScreen(vm)
                 Screen.PRINTER -> PrinterScreen(vm)
+                Screen.CALL -> CallScreen(vm)
                 Screen.SETTINGS -> SettingsScreen(vm)
             }
         }
-        AnimatedVisibility(alert != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(alert != null && screen != Screen.CALL, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
             ClaudeAlert(alert ?: "", { vm.claudeAlert.value = null }) {
                 vm.pc.openClaude()
                 vm.claudeAlert.value = null

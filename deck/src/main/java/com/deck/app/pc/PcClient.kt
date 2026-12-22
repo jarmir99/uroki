@@ -48,6 +48,9 @@ class PcClient(private val scope: CoroutineScope) {
     /** Компьютер больше не узнаёт этот телефон — нужно подключиться заново */
     val denied = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Текущий адрес компьютера: мог измениться после переподключения */
+    @Volatile var host = ""
+        private set
     private val requested = ConcurrentHashMap.newKeySet<String>()
     private var job: Job? = null
     @Volatile private var socket: Socket? = null
@@ -81,6 +84,7 @@ class PcClient(private val scope: CoroutineScope) {
     private suspend fun session(host: String, cfg: PcConfig) {
         Socket().use { s ->
             socket = s
+            this.host = host
             s.tcpNoDelay = true
             s.connect(InetSocketAddress(host, cfg.port), 4000)
             s.soTimeout = 15_000

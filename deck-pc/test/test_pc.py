@@ -2,6 +2,8 @@
 import base64, json, os, socket, subprocess, sys, time
 exe = sys.argv[1]; d = os.path.join(os.environ["LOCALAPPDATA"], "DeckPC")
 os.makedirs(d, exist_ok=True); json.dump({"Tokens": ["testtoken"]}, open(os.path.join(d, "settings.json"), "w"))
+print("install camera", subprocess.run([exe, "--install-camera"]).returncode)
+os.environ["DECKPC_TEST"] = "1"
 p = subprocess.Popen([exe])
 def conn(first):
     for _ in range(40):
@@ -54,5 +56,39 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
             time.sleep(.5)
         else: print("TOAST NOT CAUGHT")
     except Exception as e: print("toast", e)
+    import math, struct, threading, io, imageio_ffmpeg
+    from PIL import Image, ImageDraw
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    print(subprocess.run([ff, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "x"], capture_output=True, text=True, errors="ignore").stderr)
+    def media(kind):
+        s = socket.create_connection(("127.0.0.1", 47801), 5); s.sendall((json.dumps({"t": "hello", "token": "testtoken", "media": kind}) + "\n").encode())
+        l = b""
+        while not l.endswith(b"\n"): l += s.recv(1)
+        print(kind, l); return s
+    im = Image.new("RGB", (1280, 720), "white"); d2 = ImageDraw.Draw(im); d2.rectangle((0, 0, 640, 360), fill="red"); d2.rectangle((640, 360, 1280, 720), fill="blue")
+    b = io.BytesIO(); im.save(b, "JPEG"); jpg = b.getvalue()
+    v, a = media("video"), media("audio"); run = True; got = []
+    def vs():
+        while run: v.sendall(struct.pack("<I", len(jpg)) + jpg); time.sleep(.04)
+    def aus():
+        i = 0; t = time.time()
+        while run:
+            pcm = b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * (i + k) / 48000))) for k in range(960)); i += 960
+            a.sendall(struct.pack("<I", len(pcm)) + pcm); t += .02; time.sleep(max(0, t - time.time()))
+    def ar():
+        fr = a.makefile("rb")
+        try:
+            while run: got.append(fr.read(struct.unpack("<I", fr.read(4))[0]))
+        except Exception as e: print("ar", e)
+    for x in (vs, aus, ar): threading.Thread(target=x, daemon=True).start()
+    time.sleep(2)
+    def freq(pcm):
+        n = len(pcm) // 2; x = struct.unpack("<%dh" % n, pcm[:n * 2]); z = sum(1 for q, w in zip(x, x[1:]) if q < 0 <= w); return round(z * 48000 / n), max(map(abs, x))
+    print(subprocess.run([ff, "-hide_banner", "-y", "-f", "dshow", "-i", "video=Deck Camera", "-frames:v", "1", "camera.png"], capture_output=True, text=True, errors="ignore", timeout=30).stderr[-600:])
+    c = Image.open("camera.png").convert("RGB"); print("CAMERA", c.size, c.getpixel((100, 100)), c.getpixel((1200, 100)), c.getpixel((1200, 700)))
+    r = subprocess.run([ff, "-hide_banner", "-y", "-f", "dshow", "-i", "audio=CABLE Output (VB-Audio Virtual Cable)", "-t", "2", "-ac", "1", "-ar", "48000", "-f", "s16le", "mic.raw"], capture_output=True, text=True, errors="ignore", timeout=30)
+    print(r.stderr[-300:]); m = open("mic.raw", "rb").read(); print("MIC hz,peak", freq(m[48000:]))
+    lb = b"".join(got[-60:]); print("LOOPBACK hz,peak", freq(lb), "sec", len(b"".join(got)) / 96000)
+    run = False; v.close(); a.close(); time.sleep(1); print("alive", p.poll() is None)
 finally:
     print(open(os.path.join(d, "log.txt"), encoding="utf8").read()); p.kill()

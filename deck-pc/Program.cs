@@ -23,6 +23,8 @@ static class Program
             return;
         }
 
+        if (args.Length > 0 && args[0] == "--install-camera") { Environment.ExitCode = VirtualCamera.Install(); return; }
+
         using var mutex = new Mutex(true, "DeckPC-single", out var first);
         if (!first)
         {
@@ -35,6 +37,7 @@ static class Program
         var server = new Server(settings);
         server.Start();
         _ = PipeLoop(server);
+        VirtualCamera.Start();
         ClaudeWatcher.Start(server.NotifyClaude);
 
         ApplicationConfiguration.Initialize();

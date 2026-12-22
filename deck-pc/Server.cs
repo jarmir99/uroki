@@ -21,6 +21,7 @@ class Server
     {
         public required TcpClient Tcp;
         public required NetworkStream Stream;
+        public string? Media; // "audio" или "video": отдельное соединение для звонка
         public readonly SemaphoreSlim Lock = new(1, 1);
     }
 
@@ -107,6 +108,7 @@ class Server
         try
         {
             if (!await Authorize(c, reader)) return;
+            if (c.Media != null) { await Media(c); return; }
             _clients[c] = true;
             Changed?.Invoke();
             await Send(c, new JsonObject { ["t"] = "welcome", ["name"] = Environment.MachineName });
@@ -152,6 +154,7 @@ class Server
             bool ok;
             lock (_pairLock) ok = token.Length > 0 && _settings.Tokens.Contains(token);
             if (!ok) await Send(c, new JsonObject { ["t"] = "denied" });
+            c.Media = (string?)m["media"];
             return ok;
         }
         if ((string?)m["t"] == "pair")
@@ -180,6 +183,20 @@ class Server
             return true;
         }
         return false;
+    }
+
+    async Task Media(Client c)
+    {
+        var video = c.Media == "video";
+        var problem = video ? (VirtualCamera.Installed ? null : "Установи камеру в окне Deck на компьютере") : CallAudio.Problem();
+        await Send(c, new JsonObject { ["t"] = "ready", ["problem"] = problem ?? "" });
+        Log.Write($"call {c.Media}: {problem ?? "ok"}");
+        if (!video) { await CallAudio.Run(c.Stream, CancellationToken.None); return; }
+        while (await CallAudio.ReadFrame(c.Stream, CancellationToken.None) is { } jpg)
+        {
+            if (jpg.Length == 0) continue; // камера на паузе
+            try { VirtualCamera.Jpeg(jpg); } catch (Exception e) { Log.Write("jpeg: " + e.Message); }
+        }
     }
 
     async Task Command(Client c, JsonObject m)

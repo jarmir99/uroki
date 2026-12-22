@@ -13,8 +13,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
+      - uses: actions/checkout@v4
+        with: { repository: tshino/softcam, ref: 35349254167528884873e41c0b7e6b1939c74d26, path: softcam-src }
+      - uses: microsoft/setup-msbuild@v2
+      - name: Собрать виртуальную камеру
+        shell: pwsh
+        env: { _CL_: /MT } # без зависимости от Visual C++ Redistributable
+        run: |
+          $f = 'softcam-src/src/softcam/softcam.cpp'
+          (Get-Content $f -Raw).Replace('DirectShow Softcam','Deck Camera').Replace('0xaef3b972, 0x5fa5, 0x4647, 0x95, 0x71, 0x35, 0x8e, 0xb4, 0x72, 0xbc, 0x9e','0x6d1f2a84, 0x3c0b, 0x4e6d, 0x9a, 0x57, 0xd2, 0x41, 0x7e, 0x08, 0xb3, 0x5c') | Set-Content $f
+          msbuild softcam-src/softcam.sln -t:softcam -p:Configuration=Release -p:Platform=x64 -v:minimal
+          if ($LASTEXITCODE) { exit 1 }
+          copy softcam-src/x64/Release/softcam.dll deck-pc/softcam.dll
+          if ((Get-Content deck-pc/softcam.dll -Raw) -match 'VCRUNTIME140') { Write-Host 'НУЖЕН VC REDIST'; exit 1 }
       - run: dotnet publish deck-pc -c Release -o out
-      - run: pip install pillow
+      - run: pip install pillow imageio-ffmpeg
       - uses: LABSN/sound-ci-helpers@v1 # виртуальная звуковая карта, чтобы проверить громкость
         continue-on-error: true
       - name: Разрешить чтение уведомлений (как в обычной Windows)
@@ -64,12 +77,12 @@ jobs:
       - uses: actions/download-artifact@v4
       - run: |
           mkdir -p t && cp android/shots/*.png pc/*.png t/ 2>/dev/null || true
-          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v2.apk
-          [ -f pc/out/DeckPC.exe ] && cp pc/out/DeckPC.exe DeckPC_v2.exe
+          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v3.apk
+          [ -f pc/out/DeckPC.exe ] && cp pc/out/DeckPC.exe DeckPC_v3.exe
           ls -lR
       # черновая проверка: скриншоты с эмулятора и Windows
       - uses: softprops/action-gh-release@v2
         with: { tag_name: deck-test, name: "Deck: проверка сборки", files: "t/*.png", prerelease: true, make_latest: false }
       - uses: softprops/action-gh-release@v2
         if: needs.pc.result == 'success' && needs.android.result == 'success'
-        with: { tag_name: deck-v2, name: "Deck v2", files: "Deck_v2.apk\nDeckPC_v2.exe", make_latest: false }
+        with: { tag_name: deck-v3, name: "Deck v3", files: "Deck_v3.apk\nDeckPC_v3.exe", make_latest: false }

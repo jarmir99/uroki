@@ -108,6 +108,7 @@ fun HomeScreen(vm: DeckViewModel) {
                 RoundButton(Icons.Rounded.PlayArrow, "Пуск или пауза", pc.connected) { vm.pc.media("play") }
                 RoundButton(Icons.Rounded.SkipNext, "Следующий трек", pc.connected) { vm.pc.media("next") }
                 Spacer(Modifier.weight(1f))
+                PillButton("Звонок", Modifier.height(52.dp), enabled = pc.connected) { vm.screen.value = Screen.CALL }
                 RoundButton(Icons.Rounded.Settings, "Настройки") { vm.screen.value = Screen.SETTINGS }
             }
         }
