@@ -1,0 +1,114 @@
+using System.Drawing.Drawing2D;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+
+namespace DeckPC;
+
+class TrayApp : ApplicationContext
+{
+    readonly NotifyIcon _tray;
+    readonly MainForm _form;
+
+    public TrayApp(Server server, Settings settings, bool hidden)
+    {
+        var icon = MakeIcon();
+        _form = new MainForm(server) { Icon = icon };
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Открыть", null, (_, _) => ShowForm());
+        menu.Items.Add("Отключить все телефоны", null, (_, _) => server.ForgetAll());
+        menu.Items.Add("Выход", null, (_, _) => { _tray!.Visible = false; ExitThread(); });
+        _tray = new NotifyIcon { Icon = icon, Text = "Deck", Visible = true, ContextMenuStrip = menu };
+        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowForm(); };
+        _ = _form.Handle;
+        if (!hidden) ShowForm();
+    }
+
+    void ShowForm() { _form.Show(); _form.WindowState = FormWindowState.Normal; _form.Activate(); }
+
+    static Icon MakeIcon()
+    {
+        using var b = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(b))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            for (var i = 0; i < 4; i++)
+                g.FillEllipse(i == 3 ? new SolidBrush(MainForm.Coral) : Brushes.White, 3 + i % 2 * 14, 3 + i / 2 * 14, 12, 12);
+        }
+        return Icon.FromHandle(b.GetHicon());
+    }
+}
+
+class MainForm : Form
+{
+    public static readonly Color Coral = Color.FromArgb(0xD9, 0x77, 0x57);
+    static readonly Color Bg = Color.FromArgb(12, 12, 13), Dim = Color.FromArgb(140, 140, 146);
+    readonly Server _server;
+    readonly Label _status, _code, _ip;
+
+    public MainForm(Server server)
+    {
+        _server = server;
+        Text = "Deck";
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96, 96);
+        ClientSize = new Size(340, 330);
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        MaximizeBox = false;
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Bg;
+        ForeColor = Color.White;
+        Font = new Font("Segoe UI", 10);
+
+        _status = Add("", 28, 24, 284, 24, 10, Dim);
+        Add("Код для телефона", 28, 66, 284, 22, 9, Dim);
+        _code = Add("", 22, 86, 300, 64, 34, Color.White);
+        _ip = Add("", 28, 152, 284, 22, 9, Dim);
+
+        var auto = new CheckBox { Text = "Запускать вместе с Windows", Bounds = new Rectangle(30, 194, 284, 26), Checked = Settings.Autostart, FlatStyle = FlatStyle.Flat };
+        auto.CheckedChanged += (_, _) => Settings.Autostart = auto.Checked;
+        Controls.Add(auto);
+
+        var test = new Button { Text = "Проверить оповещение Claude", Bounds = new Rectangle(28, 240, 284, 42), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(28, 28, 30) };
+        test.FlatAppearance.BorderSize = 0;
+        test.Click += (_, _) => server.NotifyClaude("Проверка: оповещение работает");
+        Controls.Add(test);
+        Add("Окно можно закрыть: Deck останется возле часов", 28, 294, 300, 20, 8, Dim);
+
+        server.Changed += () => { if (IsHandleCreated) BeginInvoke(Refill); };
+        Refill();
+    }
+
+    Label Add(string text, int x, int y, int w, int h, float size, Color c)
+    {
+        var l = new Label { Text = text, Bounds = new Rectangle(x, y, w, h), Font = new Font("Segoe UI", size), ForeColor = c };
+        Controls.Add(l);
+        return l;
+    }
+
+    void Refill()
+    {
+        _status.Text = _server.Error ?? (_server.Connected > 0 ? "Телефон подключён" : "Жду телефон");
+        _status.ForeColor = _server.Error != null ? Coral : _server.Connected > 0 ? Color.White : Dim;
+        _code.Text = _server.Code[..3] + " " + _server.Code[3..];
+        _ip.Text = "IP: " + LocalIp();
+    }
+
+    static string LocalIp()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork))
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+                .Select(a => a.Address.ToString()).FirstOrDefault() ?? "нет сети";
+        }
+        catch { return "?"; }
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
+        base.OnFormClosing(e);
+    }
+}

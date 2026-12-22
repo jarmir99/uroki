@@ -1,33 +1,42 @@
 package com.deck.app.data
 
 import android.content.Context
+import org.json.JSONArray
 
 data class PrinterConfig(val ip: String = "", val serial: String = "", val code: String = "") {
     val isValid: Boolean get() = ip.isNotBlank() && serial.isNotBlank() && code.isNotBlank()
 }
 
-class Prefs(context: Context) {
-    private val sp = context.getSharedPreferences("deck", Context.MODE_PRIVATE)
+data class PcConfig(val host: String = "", val port: Int = 47801, val token: String = "", val name: String = "") {
+    val isValid: Boolean get() = host.isNotBlank() && token.isNotBlank()
+}
 
-    var favorites: Set<String>
-        get() = sp.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
-        set(value) = sp.edit().putStringSet("favorites", value).apply()
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("deck2", Context.MODE_PRIVATE)
+    private fun str(k: String) = sp.getString(k, "") ?: ""
+
+    /** Плитки: id программ на ПК в порядке добавления */
+    var tiles: List<String>
+        get() = try {
+            JSONArray(str("tiles").ifBlank { "[]" }).let { a -> List(a.length()) { a.getString(it) } }
+        } catch (_: Exception) { emptyList() }
+        set(v) = sp.edit().putString("tiles", JSONArray(v).toString()).apply()
 
     var keepScreenOn: Boolean
         get() = sp.getBoolean("keep_screen_on", true)
-        set(value) = sp.edit().putBoolean("keep_screen_on", value).apply()
+        set(v) = sp.edit().putBoolean("keep_screen_on", v).apply()
 
-    fun printer() = PrinterConfig(
-        ip = sp.getString("printer_ip", "") ?: "",
-        serial = sp.getString("printer_serial", "") ?: "",
-        code = sp.getString("printer_code", "") ?: "",
-    )
+    var claudeSound: Boolean
+        get() = sp.getBoolean("claude_sound", true)
+        set(v) = sp.edit().putBoolean("claude_sound", v).apply()
 
-    fun savePrinter(c: PrinterConfig) {
-        sp.edit()
-            .putString("printer_ip", c.ip)
-            .putString("printer_serial", c.serial)
-            .putString("printer_code", c.code)
-            .apply()
-    }
+    var pc: PcConfig
+        get() = PcConfig(str("pc_host"), sp.getInt("pc_port", 47801), str("pc_token"), str("pc_name"))
+        set(c) = sp.edit().putString("pc_host", c.host).putInt("pc_port", c.port)
+            .putString("pc_token", c.token).putString("pc_name", c.name).apply()
+
+    var printer: PrinterConfig
+        get() = PrinterConfig(str("printer_ip"), str("printer_serial"), str("printer_code"))
+        set(c) = sp.edit().putString("printer_ip", c.ip).putString("printer_serial", c.serial)
+            .putString("printer_code", c.code).apply()
 }

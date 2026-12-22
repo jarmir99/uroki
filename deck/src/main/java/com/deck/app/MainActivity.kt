@@ -1,6 +1,5 @@
 package com.deck.app
 
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -15,7 +14,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.deck.app.ui.DeckApp
 import com.deck.app.ui.DeckTheme
-import com.deck.app.ui.Tab
 
 class MainActivity : ComponentActivity() {
 
@@ -40,14 +38,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        vm.tab.value = Tab.HOME // кнопка «Домой» возвращает на главный экран Deck
-    }
-
     override fun onResume() {
         super.onResume()
-        vm.reloadApps()
         hideSystemBars()
     }
 

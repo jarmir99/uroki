@@ -1,14 +1,14 @@
 package com.deck.app.ui
 
-import android.content.Context
-import android.content.Intent
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
-import android.provider.Settings
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,191 +20,184 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.BatteryFull
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.FlashlightOff
-import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.app.DeckViewModel
-import com.deck.app.data.AppRepository
-import com.deck.app.printer.PrinterState
+import com.deck.app.printer.Conn
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(vm: DeckViewModel) {
-    val ctx = LocalContext.current
     val now by rememberNow()
-    val battery by rememberBattery()
+    val pc by vm.pc.state.collectAsState()
+    val icons by vm.pc.icons.collectAsState()
+    val tiles by vm.tiles.collectAsState()
     val printer by vm.printer.state.collectAsState()
-    val apps by vm.apps.collectAsState()
-    val favs by vm.favorites.collectAsState()
-    var torchOn by remember { mutableStateOf(false) }
 
-    // лёгкий сдвиг часов раз в минуту, чтобы AMOLED не выжигался
+    // часы раз в минуту чуть сдвигаются, чтобы AMOLED не выгорал
     val minute = (now / 60_000L).toInt()
-    val shiftX = ((minute % 5) - 2) * 3
-    val shiftY = (((minute / 5) % 5) - 2) * 3
+    val dx = (minute % 5) * 2
+    val dy = (minute / 5 % 5) * 2
 
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.offset(shiftX.dp, shiftY.dp)) {
-                Text(formatTime(now), fontSize = 104.sp, fontWeight = FontWeight.Light, lineHeight = 104.sp)
-                Text(formatDate(now), fontSize = 22.sp, color = TextDim)
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (battery.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryFull,
-                        null,
-                        tint = if (battery.level <= 15 && !battery.charging) Bad else TextDim,
-                    )
-                    Text(
-                        " ${battery.level}%" + if (battery.charging) " · заряжается" else "",
-                        color = TextDim, fontSize = 16.sp,
-                    )
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Column(Modifier.width(212.dp).fillMaxHeight()) {
+            Column(Modifier.offset(dx.dp, dy.dp)) {
+                Text(formatTime(now), fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
+                Text(formatDate(now), fontSize = 16.sp, color = TextDim)
+            }
+            Spacer(Modifier.weight(1f))
+            InfoLine("Компьютер", if (pc.connected) pc.name else "нет связи", pc.connected, null)
+            InfoLine("Принтер", printerStatus(printer), printer.conn == Conn.CONNECTED) { vm.screen.value = Screen.PRINTER }
+        }
+
+        Column(Modifier.weight(1f).fillMaxHeight().alpha(if (pc.connected) 1f else 0.35f)) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(tiles, key = { it }) { id ->
+                    LaunchedEffect(id, pc.connected) { if (pc.connected) vm.pc.requestIcon(id) }
+                    val name = pc.apps.firstOrNull { it.id == id }?.name ?: ""
+                    AppTile(name, icons[id], pc.connected, { vm.screen.value = Screen.PICKER }) { vm.pc.launch(id) }
+                }
+                item(key = "+") {
+                    Box(
+                        Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(24.dp))
+                            .clickable(pc.connected) { vm.screen.value = Screen.PICKER },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.Add, "Добавить программу", tint = TextDim, modifier = Modifier.size(28.dp)) }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickTile(
-                    if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-                    "Фонарик", torchOn,
-                ) { if (setTorch(ctx, !torchOn)) torchOn = !torchOn }
-                QuickTile(Icons.Rounded.Wifi, "Wi-Fi") { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
-                QuickTile(Icons.Rounded.Bluetooth, "Bluetooth") { openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }
-                QuickTile(Icons.Rounded.Settings, "Система") { openSettings(ctx, Settings.ACTION_SETTINGS) }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RoundButton(Icons.Rounded.SkipPrevious, "Предыдущий трек", pc.connected) { vm.pc.media("prev") }
+                RoundButton(Icons.Rounded.PlayArrow, "Пуск или пауза", pc.connected) { vm.pc.media("play") }
+                RoundButton(Icons.Rounded.SkipNext, "Следующий трек", pc.connected) { vm.pc.media("next") }
+                Spacer(Modifier.weight(1f))
+                RoundButton(Icons.Rounded.Settings, "Настройки") { vm.screen.value = Screen.SETTINGS }
             }
         }
 
-        Column(
-            Modifier.weight(1f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            PrinterCard(printer) { vm.tab.value = Tab.PRINTER }
-            Text("Избранное", fontSize = 15.sp, color = TextDim)
-            val favApps = apps.filter { it.packageName in favs }
-            if (favApps.isEmpty()) {
-                Text(
-                    "Во вкладке «Приложения» удерживай значок, чтобы добавить его сюда.",
-                    color = TextDim, fontSize = 13.sp,
-                )
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(favApps, key = { it.packageName }) { app ->
-                        Column(
-                            Modifier
-                                .width(76.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { AppRepository.launch(ctx, app.packageName) }
-                                .padding(6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Image(app.icon, app.label, Modifier.size(52.dp))
-                            Text(app.label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
+        VolumeBar(pc.volume, pc.muted, pc.connected, vm.pc::setVolume, vm.pc::toggleMute)
     }
 }
 
 @Composable
-fun PrinterCard(s: PrinterState, onClick: () -> Unit) {
+private fun InfoLine(label: String, value: String, ok: Boolean, onClick: (() -> Unit)?) {
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Panel)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 7.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Print, null, tint = Accent)
-            Text("  Bambu A1 mini", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            StatusChip(s)
-        }
-        if (s.isActiveJob) {
-            if (s.taskName.isNotBlank()) {
-                Text(s.taskName, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            LinearProgressIndicator(
-                progress = { s.percent / 100f },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = if (s.isPaused) Warn else Accent,
-                trackColor = Panel2,
-                strokeCap = StrokeCap.Round,
-            )
-            Text("${s.percent}% · осталось ${formatMinutes(s.remainingMin)}", fontSize = 13.sp, color = TextDim)
-        } else if (s.error != null) {
-            Text(s.error, fontSize = 12.sp, color = TextDim, maxLines = 2)
-        } else {
-            Text(
-                "Сопло ${s.nozzle.toInt()}° · Стол ${s.bed.toInt()}°",
-                fontSize = 13.sp, color = TextDim,
-            )
-        }
+        Text(label, fontSize = 13.sp, color = TextDim)
+        Text(value, fontSize = 16.sp, color = if (ok) Ink else TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppTile(name: String, icon: ImageBitmap?, enabled: Boolean, onLong: () -> Unit, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(24.dp)).background(Panel)
+            .combinedClickable(enabled = enabled, onLongClick = onLong, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AppIcon(name, icon, 48)
+        Spacer(Modifier.height(10.dp))
+        Text(name, fontSize = 13.sp, color = TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun QuickTile(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+fun AppIcon(name: String, icon: ImageBitmap?, size: Int) {
+    if (icon != null) Image(icon, null, Modifier.size(size.dp))
+    else Box(Modifier.size(size.dp).clip(CircleShape).background(Panel2), contentAlignment = Alignment.Center) {
+        Text(name.take(1).uppercase(), fontSize = (size / 2.4f).sp)
+    }
+}
+
+@Composable
+private fun VolumeBar(volume: Float?, muted: Boolean, connected: Boolean, onSet: (Float) -> Unit, onMute: () -> Unit) {
+    var local by remember { mutableStateOf<Float?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    // после отпускания ещё секунду показываем своё значение, чтобы полоса не дёргалась
+    LaunchedEffect(dragging) { if (!dragging && local != null) { delay(1000); local = null } }
+    val enabled = connected && volume != null
+    val v = local ?: volume ?: 0f
+    val set by rememberUpdatedState(onSet)
+
     Column(
-        Modifier
-            .width(84.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (active) Accent else Panel)
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+        Modifier.width(76.dp).fillMaxHeight().alpha(if (enabled) 1f else 0.35f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = if (active) Color.White else Color.White.copy(alpha = 0.85f))
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, color = if (active) Color.White else TextDim, maxLines = 1)
+        Box(
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Panel)
+                .pointerInput(enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        dragging = true
+                        fun apply(y: Float) {
+                            val x = (1f - y / size.height).coerceIn(0f, 1f)
+                            local = x
+                            set(x)
+                        }
+                        apply(down.position.y)
+                        while (true) {
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) break
+                            apply(c.position.y)
+                            c.consume()
+                        }
+                        dragging = false
+                    }
+                },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(v).background(if (muted) Panel2 else Ink))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(if (volume == null) "—" else "${(v * 100).roundToInt()}", fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        RoundButton(
+            if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+            "Выключить или включить звук", enabled, onMute,
+        )
     }
-}
-
-private fun openSettings(ctx: Context, action: String) {
-    try {
-        ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
-    }
-}
-
-private fun setTorch(ctx: Context, on: Boolean): Boolean = try {
-    val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    val id = cm.cameraIdList.firstOrNull {
-        cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-    }
-    if (id != null) { cm.setTorchMode(id, on); true } else false
-} catch (_: Exception) {
-    false
 }
