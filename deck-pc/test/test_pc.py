@@ -3,7 +3,6 @@ import base64, json, os, socket, subprocess, sys, time
 exe = sys.argv[1]; d = os.path.join(os.environ["LOCALAPPDATA"], "DeckPC")
 os.makedirs(d, exist_ok=True); json.dump({"Tokens": ["testtoken"]}, open(os.path.join(d, "settings.json"), "w"))
 print("install camera", subprocess.run([exe, "--install-camera"]).returncode)
-os.environ["DECKPC_TEST"] = "1"
 p = subprocess.Popen([exe])
 def conn(first):
     for _ in range(40):
@@ -34,7 +33,7 @@ try:
         send(f, {"t": "vol", "v": v})
         try: print("volume", v, wait(f, "state"))
         except Exception as e: print("VOLUME FAIL", e)
-    send(f, {"t": "mute"}); print("mute", wait(f, "state"))
+    send(f, {"t": "mute"}); print("mute", wait(f, "state")); send(f, {"t": "mute"}); print("unmute", wait(f, "state"))
     calc = next(a for a in apps if "character map" in a["name"].lower() or "wordpad" in a["name"].lower() or a["name"].lower() in ("notepad", "registry editor", "paint"))
     print("launch", calc); before = subprocess.run(["tasklist"], capture_output=True, text=True, errors="ignore").stdout
     send(f, {"t": "launch", "id": calc["id"]}); time.sleep(6)
@@ -96,7 +95,12 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
                 print("MIC", q["hostapi"], "hz,peak", freq(m[48000:]))
             except Exception as e: print("rec", i, e)
     assert m, "no mic"
-    lb = b"".join(got[-60:]); assert abs(freq(lb)[0] - 440) < 15, freq(lb); print("LOOPBACK hz,peak", freq(lb), "sec", len(b"".join(got)) / 96000)
-    run = False; v.close(); a.close(); time.sleep(3); print("alive", p.poll() is None)
+    import numpy as np
+    def state():
+        f = conn({"t": "hello", "token": "testtoken"}); wait(f, "welcome"); return wait(f, "state")
+    print("during call", state()); assert state()["muted"]
+    got.clear(); sd.play((9000 * np.sin(2 * np.pi * 660 * np.arange(144000) / 48000)).astype("int16"), 48000); time.sleep(2)
+    lb = b"".join(got[-60:]); print("PC SOUND hz,peak", freq(lb)); assert abs(freq(lb)[0] - 660) < 15; sd.wait()
+    run = False; v.close(); a.close(); time.sleep(4); print("after call", state(), "alive", p.poll() is None)
 finally:
     print(open(os.path.join(d, "log.txt"), encoding="utf8").read()); p.kill()

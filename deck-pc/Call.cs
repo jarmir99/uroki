@@ -146,14 +146,11 @@ static class CallAudio
             using var en = new MMDeviceEnumerator();
             if (FindCable(en) == null) return "На компьютере нет VB-Cable, микрофон не передаётся";
             using var def = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            if (IsCable(def) && !AllowCable) return "Выбери в Windows обычные динамики вместо VB-Cable";
+            if (IsCable(def)) return "Выбери в Windows обычные динамики вместо VB-Cable";
         }
         catch { return "На компьютере нет динамиков"; }
         return null;
     }
-
-    // для автотеста: на тестовой машине других звуковых устройств нет
-    static bool AllowCable => Environment.GetEnvironmentVariable("DECKPC_TEST") == "1";
 
     public static async Task Run(NetworkStream net, CancellationToken ct)
     {
@@ -179,7 +176,7 @@ static class CallAudio
 
             def = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             long lastSound = Environment.TickCount64;
-            if (!IsCable(def) || AllowCable)
+            if (!IsCable(def))
             {
                 cap = new WasapiLoopbackCapture(def);
                 Log.Write("loopback: " + def.FriendlyName + " " + cap.WaveFormat);
