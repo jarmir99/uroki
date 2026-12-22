@@ -122,9 +122,13 @@ static class VirtualCamera
 /// <summary>Звук звонка: микрофон телефона → VB-Cable, звук компьютера → телефон.</summary>
 static class CallAudio
 {
-    static MMDevice? FindCable(MMDeviceEnumerator en) =>
-        en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).FirstOrDefault(IsCable);
-    static bool IsCable(MMDevice d) => d.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase);
+    // новые версии VB-Cable создают два входа, нужен обычный «CABLE Input»; имя может отличаться
+    static MMDevice? FindCable(MMDeviceEnumerator en)
+    {
+        var all = en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).Where(IsCable).ToList();
+        return all.FirstOrDefault(d => d.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault();
+    }
+    static bool IsCable(MMDevice d) => d.FriendlyName.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase);
 
     public static bool HasCable
     {
@@ -142,7 +146,7 @@ static class CallAudio
             using var en = new MMDeviceEnumerator();
             if (FindCable(en) == null) return "На компьютере нет VB-Cable, микрофон не передаётся";
             using var def = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            if (IsCable(def) && !AllowCable) return "Выбери в Windows обычные динамики вместо CABLE Input";
+            if (IsCable(def) && !AllowCable) return "Выбери в Windows обычные динамики вместо VB-Cable";
         }
         catch { return "На компьютере нет динамиков"; }
         return null;
@@ -155,6 +159,7 @@ static class CallAudio
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         using var en = new MMDeviceEnumerator();
+        Log.Write("audio out: " + string.Join("; ", en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).Select(d => d.FriendlyName)));
         WasapiOut? mic = null;
         BufferedWaveProvider? buf = null;
         WasapiLoopbackCapture? cap = null;
