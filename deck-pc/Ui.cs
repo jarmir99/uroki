@@ -7,12 +7,12 @@ namespace DeckPC;
 class TrayApp : ApplicationContext
 {
     readonly NotifyIcon _tray;
-    readonly MainForm _form;
+    readonly PairForm _form;
 
     public TrayApp(Server server, Settings settings, bool hidden)
     {
         var icon = MakeIcon();
-        _form = new MainForm(server) { Icon = icon };
+        _form = new PairForm(server) { Icon = icon };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Открыть", null, (_, _) => ShowForm());
         menu.Items.Add("Отключить все телефоны", null, (_, _) => server.ForgetAll());
@@ -32,20 +32,20 @@ class TrayApp : ApplicationContext
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             for (var i = 0; i < 4; i++)
-                g.FillEllipse(i == 3 ? new SolidBrush(MainForm.Coral) : Brushes.White, 3 + i % 2 * 14, 3 + i / 2 * 14, 12, 12);
+                g.FillEllipse(i == 3 ? new SolidBrush(PairForm.Coral) : Brushes.White, 3 + i % 2 * 14, 3 + i / 2 * 14, 12, 12);
         }
         return Icon.FromHandle(b.GetHicon());
     }
 }
 
-class MainForm : Form
+class PairForm : Form
 {
     public static readonly Color Coral = Color.FromArgb(0xD9, 0x77, 0x57);
     static readonly Color Bg = Color.FromArgb(12, 12, 13), Dim = Color.FromArgb(140, 140, 146);
     readonly Server _server;
     readonly Label _status, _code, _ip;
 
-    public MainForm(Server server)
+    public PairForm(Server server)
     {
         _server = server;
         Text = "Deck";

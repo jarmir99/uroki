@@ -101,7 +101,7 @@ class Server
     async Task Handle(TcpClient tcp)
     {
         tcp.NoDelay = true;
-        using var _ = tcp;
+        using var owned = tcp;
         var c = new Client { Tcp = tcp, Stream = tcp.GetStream() };
         using var reader = new StreamReader(c.Stream, Encoding.UTF8);
         try
