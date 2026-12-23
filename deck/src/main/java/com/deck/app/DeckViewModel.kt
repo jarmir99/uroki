@@ -12,6 +12,7 @@ import com.deck.app.data.Prefs
 import com.deck.app.data.PrinterConfig
 import com.deck.app.pc.PcClient
 import com.deck.app.printer.BambuClient
+import com.deck.app.ui.Look
 import com.deck.app.ui.Screen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -22,6 +23,7 @@ class DeckViewModel(app: Application) : AndroidViewModel(app) {
     val screen = MutableStateFlow(Screen.HOME)
     val tiles = MutableStateFlow(prefs.tiles)
     val keepScreenOn = MutableStateFlow(prefs.keepScreenOn)
+    val look = MutableStateFlow(prefs.look)
     val claudeSound = MutableStateFlow(prefs.claudeSound)
     val pcConfig = MutableStateFlow(prefs.pc)
     val printerConfig = MutableStateFlow(prefs.printer)
@@ -36,7 +38,6 @@ class DeckViewModel(app: Application) : AndroidViewModel(app) {
         printer.connect(printerConfig.value)
         viewModelScope.launch {
             pc.claude.collect { text ->
-                if (screen.value == Screen.CALL) return@collect // во время звонка не мешаем
                 claudeAlert.value = text
                 if (claudeSound.value) signal()
             }
@@ -76,6 +77,7 @@ class DeckViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setKeepScreenOn(v: Boolean) { keepScreenOn.value = v; prefs.keepScreenOn = v }
+    fun setLook(l: Look) { look.value = l; prefs.look = l }
     fun setClaudeSound(v: Boolean) { claudeSound.value = v; prefs.claudeSound = v }
 
     override fun onCleared() {

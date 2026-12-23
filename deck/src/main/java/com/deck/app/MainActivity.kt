@@ -34,7 +34,8 @@ class MainActivity : ComponentActivity() {
                 if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            DeckTheme { DeckApp(vm) }
+            val look by vm.look.collectAsState()
+            DeckTheme(look.palette) { DeckApp(vm) }
         }
     }
 

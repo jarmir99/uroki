@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,7 +88,7 @@ fun PairScreen(vm: DeckViewModel) {
             Field("Код с компьютера", code, KeyboardType.Number) { code = it.filter(Char::isDigit).take(6) }
             Field("IP компьютера", host, KeyboardType.Uri) { host = it.trim(); touched = true }
             PillButton(
-                if (busy) "Подключаю…" else "Подключить", Modifier.fillMaxWidth(), Ink, Color.Black,
+                if (busy) "Подключаю…" else "Подключить", Modifier.fillMaxWidth(), Ink, Bg,
                 enabled = code.length == 6 && host.isNotBlank() && !busy,
             ) {
                 busy = true

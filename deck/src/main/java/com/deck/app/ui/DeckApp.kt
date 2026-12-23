@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.app.DeckViewModel
 
-enum class Screen { HOME, PICKER, PRINTER, CALL, SETTINGS }
+enum class Screen { HOME, PICKER, PRINTER, LOOK, SETTINGS }
 
 @Composable
 fun DeckApp(vm: DeckViewModel) {
@@ -53,7 +53,9 @@ fun DeckApp(vm: DeckViewModel) {
         if (vm.claudeAlert.value != null) vm.claudeAlert.value = null else vm.screen.value = Screen.HOME
     }
 
+    val look by vm.look.collectAsState()
     Box(Modifier.fillMaxSize().background(Bg)) {
+        if (look.snow) Snow()
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).imePadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp)
@@ -62,11 +64,11 @@ fun DeckApp(vm: DeckViewModel) {
                 Screen.HOME -> if (pc.isValid) HomeScreen(vm) else PairScreen(vm)
                 Screen.PICKER -> PickerScreen(vm)
                 Screen.PRINTER -> PrinterScreen(vm)
-                Screen.CALL -> CallScreen(vm)
+                Screen.LOOK -> LookScreen(vm)
                 Screen.SETTINGS -> SettingsScreen(vm)
             }
         }
-        AnimatedVisibility(alert != null && screen != Screen.CALL, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(alert != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
             ClaudeAlert(alert ?: "", { vm.claudeAlert.value = null }) {
                 vm.pc.openClaude()
                 vm.claudeAlert.value = null

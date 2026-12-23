@@ -1,10 +1,8 @@
 package com.deck.app.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.LaptopWindows
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -49,8 +50,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.app.DeckViewModel
@@ -65,6 +64,7 @@ fun HomeScreen(vm: DeckViewModel) {
     val icons by vm.pc.icons.collectAsState()
     val tiles by vm.tiles.collectAsState()
     val printer by vm.printer.state.collectAsState()
+    val look by vm.look.collectAsState()
 
     // часы раз в минуту чуть сдвигаются, чтобы AMOLED не выгорал
     val minute = (now / 60_000L).toInt()
@@ -73,18 +73,24 @@ fun HomeScreen(vm: DeckViewModel) {
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.width(212.dp).fillMaxHeight()) {
-            Column(Modifier.offset(dx.dp, dy.dp)) {
-                Text(formatTime(now), fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
-                Text(formatDate(now), fontSize = 16.sp, color = TextDim)
-            }
+            Box(Modifier.offset(dx.dp, dy.dp)) { DeckClock(look.clock, now) }
             Spacer(Modifier.weight(1f))
-            InfoLine("Компьютер", if (pc.connected) pc.name else "нет связи", pc.connected, null)
-            InfoLine("Принтер", printerStatus(printer), printer.conn == Conn.CONNECTED) { vm.screen.value = Screen.PRINTER }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LinkIcon(Icons.Rounded.LaptopWindows, "Компьютер: " + if (pc.connected) pc.name else "нет связи",
+                    if (pc.connected) Link.ON else Link.WAIT) { vm.screen.value = Screen.SETTINGS }
+                LinkIcon(Icons.Rounded.Print, "Принтер: " + printerStatus(printer),
+                    when (printer.conn) { Conn.CONNECTED -> Link.ON; Conn.NOT_CONFIGURED -> Link.OFF; else -> Link.WAIT },
+                    if (printer.isActiveJob) printer.percent / 100f else null) { vm.screen.value = Screen.PRINTER }
+                if (printer.isActiveJob) Column {
+                    Text("${printer.percent}%", fontSize = 16.sp)
+                    Text(if (printer.isPaused) "пауза" else formatMinutes(printer.remainingMin), fontSize = 13.sp, color = TextDim, maxLines = 1)
+                }
+            }
         }
 
         Column(Modifier.weight(1f).fillMaxHeight().alpha(if (pc.connected) 1f else 0.35f)) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
+                columns = GridCells.Fixed(if (look.tiles == TileStyle.LIST) 2 else 4),
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -92,11 +98,11 @@ fun HomeScreen(vm: DeckViewModel) {
                 items(tiles, key = { it }) { id ->
                     LaunchedEffect(id, pc.connected) { if (pc.connected) vm.pc.requestIcon(id) }
                     val name = pc.apps.firstOrNull { it.id == id }?.name ?: ""
-                    AppTile(name, icons[id], pc.connected, { vm.screen.value = Screen.PICKER }) { vm.pc.launch(id) }
+                    AppTile(look.tiles, name, icons[id], pc.connected, { vm.screen.value = Screen.PICKER }) { vm.pc.launch(id) }
                 }
                 item(key = "+") {
                     Box(
-                        Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(24.dp))
+                        Modifier.fillMaxWidth().height(look.tiles.height.dp).clip(RoundedCornerShape(24.dp))
                             .clickable(pc.connected) { vm.screen.value = Screen.PICKER },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Rounded.Add, "Добавить программу", tint = TextDim, modifier = Modifier.size(28.dp)) }
@@ -108,40 +114,12 @@ fun HomeScreen(vm: DeckViewModel) {
                 RoundButton(Icons.Rounded.PlayArrow, "Пуск или пауза", pc.connected) { vm.pc.media("play") }
                 RoundButton(Icons.Rounded.SkipNext, "Следующий трек", pc.connected) { vm.pc.media("next") }
                 Spacer(Modifier.weight(1f))
-                PillButton("Звонок", Modifier.height(52.dp), enabled = pc.connected) { vm.screen.value = Screen.CALL }
+                RoundButton(Icons.Rounded.Palette, "Оформление") { vm.screen.value = Screen.LOOK }
                 RoundButton(Icons.Rounded.Settings, "Настройки") { vm.screen.value = Screen.SETTINGS }
             }
         }
 
         VolumeBar(pc.volume, pc.muted, pc.connected, vm.pc::setVolume, vm.pc::toggleMute)
-    }
-}
-
-@Composable
-private fun InfoLine(label: String, value: String, ok: Boolean, onClick: (() -> Unit)?) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 7.dp)
-    ) {
-        Text(label, fontSize = 13.sp, color = TextDim)
-        Text(value, fontSize = 16.sp, color = if (ok) Ink else TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun AppTile(name: String, icon: ImageBitmap?, enabled: Boolean, onLong: () -> Unit, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(24.dp)).background(Panel)
-            .combinedClickable(enabled = enabled, onLongClick = onLong, onClick = onClick)
-            .padding(horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        AppIcon(name, icon, 48)
-        Spacer(Modifier.height(10.dp))
-        Text(name, fontSize = 13.sp, color = TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

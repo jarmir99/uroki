@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +94,7 @@ fun PrinterScreen(vm: DeckViewModel) {
                 }
                 PillButton(
                     if (s.lightOn) "Свет включён" else "Свет выключен", Modifier.fillMaxWidth(),
-                    if (s.lightOn) Ink else Panel, if (s.lightOn) Color.Black else Ink, s.conn == Conn.CONNECTED,
+                    if (s.lightOn) Ink else Panel, if (s.lightOn) Bg else Ink, s.conn == Conn.CONNECTED,
                 ) { vm.printer.setLight(!s.lightOn) }
             }
         }

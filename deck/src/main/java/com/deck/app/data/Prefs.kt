@@ -1,6 +1,10 @@
 package com.deck.app.data
 
 import android.content.Context
+import com.deck.app.ui.ClockStyle
+import com.deck.app.ui.Look
+import com.deck.app.ui.Palette
+import com.deck.app.ui.TileStyle
 import org.json.JSONArray
 
 data class PrinterConfig(val ip: String = "", val serial: String = "", val code: String = "") {
@@ -25,6 +29,16 @@ class Prefs(context: Context) {
     var keepScreenOn: Boolean
         get() = sp.getBoolean("keep_screen_on", true)
         set(v) = sp.edit().putBoolean("keep_screen_on", v).apply()
+
+    var look: Look
+        get() = Look(
+            Palette.entries.firstOrNull { it.name == str("look_palette") } ?: Palette.NIGHT,
+            ClockStyle.entries.firstOrNull { it.name == str("look_clock") } ?: ClockStyle.THIN,
+            TileStyle.entries.firstOrNull { it.name == str("look_tiles") } ?: TileStyle.CARDS,
+            sp.getBoolean("look_snow", true),
+        )
+        set(l) = sp.edit().putString("look_palette", l.palette.name).putString("look_clock", l.clock.name)
+            .putString("look_tiles", l.tiles.name).putBoolean("look_snow", l.snow).apply()
 
     var claudeSound: Boolean
         get() = sp.getBoolean("claude_sound", true)

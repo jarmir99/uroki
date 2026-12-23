@@ -2,7 +2,14 @@
 import base64, json, os, socket, subprocess, sys, time
 exe = sys.argv[1]; d = os.path.join(os.environ["LOCALAPPDATA"], "DeckPC")
 os.makedirs(d, exist_ok=True); json.dump({"Tokens": ["testtoken"]}, open(os.path.join(d, "settings.json"), "w"))
-print("install camera", subprocess.run([exe, "--install-camera"]).returncode)
+# старая версия ставит камеру, новая должна её убрать
+import urllib.request, winreg
+def cam():
+    try: winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"CLSID\{6D1F2A84-3C0B-4E6D-9A57-D2417E08B35C}")); return True
+    except OSError: return False
+urllib.request.urlretrieve("https://github.com/jarmir99/uroki/releases/download/deck-v3/DeckPC_v3.exe", "old.exe")
+subprocess.run(["old.exe", "--install-camera"]); print("old camera installed", cam()); assert cam()
+subprocess.run([exe, "--remove-camera"]); print("old camera left", cam(), os.path.exists(r"C:\Program Files\DeckPC")); assert not cam()
 p = subprocess.Popen([exe])
 def conn(first):
     for _ in range(40):
@@ -55,57 +62,5 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Claude</text><
             time.sleep(.5)
         else: print("TOAST NOT CAUGHT")
     except Exception as e: print("toast", e)
-    import math, struct, threading, io, imageio_ffmpeg
-    from PIL import Image, ImageDraw
-    ff = imageio_ffmpeg.get_ffmpeg_exe()
-    print(subprocess.run([ff, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "x"], capture_output=True, text=True, errors="ignore").stderr)
-    def media(kind):
-        s = socket.create_connection(("127.0.0.1", 47801), 5); s.sendall((json.dumps({"t": "hello", "token": "testtoken", "media": kind}) + "\n").encode())
-        l = b""
-        while not l.endswith(b"\n"): l += s.recv(1)
-        print(kind, l); return s
-    im = Image.new("RGB", (1280, 720), "white"); d2 = ImageDraw.Draw(im); d2.rectangle((0, 0, 640, 360), fill="red"); d2.rectangle((640, 360, 1280, 720), fill="blue")
-    b = io.BytesIO(); im.save(b, "JPEG"); jpg = b.getvalue()
-    v, a = media("video"), media("audio"); run = True; got = []
-    def vs():
-        while run: v.sendall(struct.pack("<I", len(jpg)) + jpg); time.sleep(.04)
-    def aus():
-        i = 0; t = time.time()
-        while run:
-            pcm = b"".join(struct.pack("<h", int(12000 * math.sin(2 * math.pi * 440 * (i + k) / 48000))) for k in range(960)); i += 960
-            a.sendall(struct.pack("<I", len(pcm)) + pcm); t += .02; time.sleep(max(0, t - time.time()))
-    def ar():
-        fr = a.makefile("rb")
-        try:
-            while run: got.append(fr.read(struct.unpack("<I", fr.read(4))[0]))
-        except Exception as e: print("ar", e)
-    for x in (vs, aus, ar): threading.Thread(target=x, daemon=True).start()
-    time.sleep(2)
-    def freq(pcm):
-        n = len(pcm) // 2; x = struct.unpack("<%dh" % n, pcm[:n * 2]); z = sum(1 for q, w in zip(x, x[1:]) if q < 0 <= w); return round(z * 48000 / n), max(map(abs, x))
-    print(subprocess.run([ff, "-hide_banner", "-y", "-f", "dshow", "-i", "video=Deck Camera", "-frames:v", "1", "camera.png"], capture_output=True, text=True, errors="ignore", timeout=30).stderr[-600:])
-    c = Image.open("camera.png").convert("RGB"); print("CAMERA", c.size, c.getpixel((100, 100)), c.getpixel((1200, 100)), c.getpixel((1200, 700)))
-    import sounddevice as sd
-    print(sd.query_devices())
-    m = None
-    for i, q in enumerate(sd.query_devices()):
-        if q["max_input_channels"] and "CABLE Output" in q["name"] and m is None:
-            try:
-                r = sd.rec(96000, samplerate=48000, channels=1, dtype="int16", device=i); sd.wait(); m = r.tobytes()
-                print("MIC", q["hostapi"], "hz,peak", freq(m[48000:]))
-            except Exception as e: print("rec", i, e)
-    assert m, "no mic"
-    import numpy as np
-    def state():
-        f = conn({"t": "hello", "token": "testtoken"}); wait(f, "welcome"); return wait(f, "state")
-    print("during call", state()); assert state()["muted"]
-    import wave, winsound
-    with wave.open("t.wav", "wb") as wv:
-        wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(48000); wv.writeframes((9000 * np.sin(2 * np.pi * 660 * np.arange(240000) / 48000)).astype("<i2").tobytes())
-    winsound.PlaySound("t.wav", winsound.SND_FILENAME | winsound.SND_ASYNC); time.sleep(1); got.clear(); t0 = time.time(); time.sleep(3)
-    lb = b"".join(got); x = np.frombuffer(lb, "<i2").astype(float); el = time.time() - t0
-    print("PC SOUND hz,peak", freq(lb), "received sec", len(x) / 48000, "of", round(el, 2), "clicks", int((np.abs(np.diff(x)) > 1600).sum()), "zeros", int((x == 0).sum()))
-    assert abs(freq(lb)[0] - 660) < 10
-    run = False; v.close(); a.close(); time.sleep(4); print("after call", state(), "alive", p.poll() is None)
 finally:
     print(open(os.path.join(d, "log.txt"), encoding="utf8").read()); p.kill()

@@ -13,45 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
-      - uses: actions/checkout@v4
-        with: { repository: tshino/softcam, ref: 35349254167528884873e41c0b7e6b1939c74d26, path: softcam-src }
-      - uses: microsoft/setup-msbuild@v2
-      - name: Собрать виртуальную камеру
-        shell: pwsh
-        run: |
-          $f = 'softcam-src/src/softcam/softcam.cpp'
-          (Get-Content $f -Raw).Replace('DirectShow Softcam','Deck Camera').Replace('0xaef3b972, 0x5fa5, 0x4647, 0x95, 0x71, 0x35, 0x8e, 0xb4, 0x72, 0xbc, 0x9e','0x6d1f2a84, 0x3c0b, 0x4e6d, 0x9a, 0x57, 0xd2, 0x41, 0x7e, 0x08, 0xb3, 0x5c') | Set-Content $f
-          # статический runtime: без зависимости от Visual C++ Redistributable
-          '<Project><ItemDefinitionGroup><ClCompile><RuntimeLibrary>MultiThreaded</RuntimeLibrary></ClCompile></ItemDefinitionGroup></Project>' | Set-Content softcam-src/Directory.Build.targets
-          $p = 'softcam-src/src/softcam/softcam.vcxproj'; (Get-Content $p -Raw).Replace('msvcrt.lib;','') | Set-Content $p
-          msbuild softcam-src/softcam.sln -t:softcam -p:Configuration=Release -p:Platform=x64 -v:minimal
-          if ($LASTEXITCODE) { exit 1 }
-          copy softcam-src/x64/Release/softcam.dll deck-pc/softcam.dll
-          pip install -q pefile
-          python -c "import pefile; d=[e.dll.decode() for e in pefile.PE('deck-pc/softcam.dll').DIRECTORY_ENTRY_IMPORT]; print(d); assert not any('140' in x for x in d)"
-          if ($LASTEXITCODE) { exit 1 }
       - run: dotnet publish deck-pc -c Release -o out
-      - run: pip install pillow imageio-ffmpeg sounddevice numpy
+      - run: pip install pillow
       - uses: LABSN/sound-ci-helpers@v1 # виртуальная звуковая карта, чтобы проверить громкость
         continue-on-error: true
-      - name: Обычные виртуальные динамики для теста (Scream)
-        shell: pwsh
-        run: |
-          curl.exe -sL -o scream.zip https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip
-          Expand-Archive scream.zip scream
-          $sys = (Get-ChildItem scream -Recurse -Filter Scream.sys | ? FullName -match 'x64' | select -First 1)
-          foreach ($f in $sys.FullName, (Join-Path $sys.DirectoryName 'scream.cat')) {
-            $c = (Get-AuthenticodeSignature $f).SignerCertificate; Write-Host 'scream cert' $f $c.Subject $c.NotAfter
-            if ($c) { foreach ($n in 'Root','TrustedPublisher') { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store $n,'LocalMachine'; $st.Open('ReadWrite'); $st.Add($c); $st.Close() } } }
-          $dc = Get-ChildItem scream -Recurse -Filter devcon-x64.exe | select -First 1
-          $now = Get-Date; Set-Date '2023-07-01' | Out-Null
-          $q = Start-Process $dc.FullName -ArgumentList 'install',(Join-Path $sys.DirectoryName 'Scream.inf'),'*Scream' -PassThru -NoNewWindow; Write-Host 'scream devcon done' $q.WaitForExit(60000)
-          Set-Date $now.AddSeconds(30) | Out-Null
-          Start-Sleep 5; Get-CimInstance Win32_SoundDevice | ft Name,Status
       - name: Разрешить чтение уведомлений (как в обычной Windows)
         shell: pwsh
         run: |
-          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in 'userNotificationListener','userNotificationListener\NonPackaged','microphone','microphone\NonPackaged') {
+          foreach ($r in 'HKLM:','HKCU:') { foreach ($n in 'userNotificationListener','userNotificationListener\NonPackaged') {
             $k = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$n"
             Write-Host $k (Get-ItemProperty $k -ErrorAction SilentlyContinue).Value
             New-Item $k -Force | Out-Null; Set-ItemProperty $k Value Allow } }
@@ -81,7 +50,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash deck/test/shots.sh
       - run: cp deck/build/outputs/apk/debug/deck-debug.apk Deck.apk
         if: always()
@@ -96,12 +65,12 @@ jobs:
       - uses: actions/download-artifact@v4
       - run: |
           mkdir -p t && cp android/shots/*.png pc/*.png t/ 2>/dev/null || true
-          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v3.apk
-          [ -f pc/out/DeckPC.exe ] && cp pc/out/DeckPC.exe DeckPC_v3.exe
+          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v4.apk
+          [ -f pc/out/DeckPC.exe ] && cp pc/out/DeckPC.exe DeckPC_v4.exe
           ls -lR
       # черновая проверка: скриншоты с эмулятора и Windows
       - uses: softprops/action-gh-release@v2
         with: { tag_name: deck-test, name: "Deck: проверка сборки", files: "t/*.png", prerelease: true, make_latest: false }
       - uses: softprops/action-gh-release@v2
         if: needs.pc.result == 'success' && needs.android.result == 'success'
-        with: { tag_name: deck-v3, name: "Deck v3", files: "Deck_v3.apk\nDeckPC_v3.exe", make_latest: false }
+        with: { tag_name: deck-v4, name: "Deck v4", files: "Deck_v4.apk\nDeckPC_v4.exe", make_latest: false }

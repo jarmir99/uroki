@@ -44,7 +44,7 @@ class PairForm : Form
     static readonly Color Bg = Color.FromArgb(12, 12, 13), Dim = Color.FromArgb(140, 140, 146);
     readonly Server _server;
     readonly Label _status, _code, _ip;
-    readonly LinkLabel _access, _cam, _cable;
+    readonly LinkLabel _access, _cam;
 
     public PairForm(Server server)
     {
@@ -52,7 +52,7 @@ class PairForm : Form
         Text = "Deck";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(340, 440);
+        ClientSize = new Size(340, 384);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -73,12 +73,11 @@ class PairForm : Form
         test.FlatAppearance.BorderSize = 0;
         test.Click += (_, _) => server.NotifyClaude("Проверка: оповещение работает");
         Controls.Add(test);
-        Add("Звонки в Zoom и Teams", 28, 300, 284, 22, 9, Dim);
-        _cam = Link(322, VirtualCamera.AskInstall);
-        _cable = Link(346, () => Open("https://vb-audio.com/Cable/"));
-        Add("Окно можно закрыть: Deck останется возле часов", 28, 408, 300, 20, 8, Dim);
+        _cam = Link(296, OldCamera.AskRemove);
+        _cam.Text = "Удалить камеру Deck Camera из Windows";
+        Add("Окно можно закрыть: Deck останется возле часов", 28, 350, 300, 20, 8, Dim);
 
-        _access = Link(376, () => Open("ms-settings:privacy-notifications"));
+        _access = Link(320, () => Open("ms-settings:privacy-notifications"));
         _access.Text = "Windows не даёт читать уведомления. Разрешить";
         var poll = new System.Windows.Forms.Timer { Interval = 3000, Enabled = true };
         poll.Tick += (_, _) => { if (Visible) Refill(); };
@@ -92,17 +91,10 @@ class PairForm : Form
 
     LinkLabel Link(int y, Action click)
     {
-        var l = new LinkLabel { Bounds = new Rectangle(28, y, 300, 24), Font = new Font("Segoe UI", 10), LinkColor = Coral, ActiveLinkColor = Color.White, DisabledLinkColor = Color.White, LinkBehavior = LinkBehavior.HoverUnderline };
+        var l = new LinkLabel { Bounds = new Rectangle(28, y, 300, 24), Font = new Font("Segoe UI", 10), LinkColor = Coral, ActiveLinkColor = Color.White, LinkBehavior = LinkBehavior.HoverUnderline };
         l.LinkClicked += (_, _) => click();
         Controls.Add(l);
         return l;
-    }
-
-    static void Show(LinkLabel l, bool ok, string yes, string no)
-    {
-        var t = ok ? yes : no;
-        if (l.Text != t) l.Text = t;
-        l.Links[0].Enabled = !ok;
     }
 
     Label Add(string text, int x, int y, int w, int h, float size, Color c)
@@ -118,8 +110,7 @@ class PairForm : Form
         _status.ForeColor = _server.Error != null ? Coral : _server.Connected > 0 ? Color.White : Dim;
         _code.Text = _server.Code[..3] + " " + _server.Code[3..];
         _access.Visible = ClaudeWatcher.Status is not ("" or "Allowed");
-        Show(_cam, VirtualCamera.Installed, "Камера «Deck Camera» готова", "Установить камеру");
-        Show(_cable, CallAudio.HasCable, "Микрофон «CABLE Output» готов", "Скачать VB-Cable для микрофона");
+        _cam.Visible = OldCamera.Installed;
         _ip.Text = "IP: " + LocalIp();
     }
 
