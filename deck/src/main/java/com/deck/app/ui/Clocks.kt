@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,22 +23,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-// без этого Android добавляет крупным цифрам лишние поля сверху и снизу
-private val TIGHT = TextStyle(
-    platformStyle = PlatformTextStyle(includeFontPadding = false),
-    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-)
 
 /** Часы шириной 212 dp в выбранном стиле, снизу дата */
 @Composable
@@ -53,8 +45,8 @@ fun DeckClock(style: ClockStyle, now: Long, showDate: Boolean = true) {
         when (style) {
             ClockStyle.THIN -> Text("$hh:$mm", fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
             ClockStyle.BOLD -> {
-                Text(hh, fontSize = 104.sp, lineHeight = 92.sp, fontWeight = FontWeight.Black, letterSpacing = (-4).sp, style = TIGHT)
-                Text(mm, fontSize = 104.sp, lineHeight = 92.sp, fontWeight = FontWeight.Black, letterSpacing = (-4).sp, style = TIGHT, color = Accent)
+                BigDigits(hh, Ink)
+                BigDigits(mm, Accent)
             }
             ClockStyle.ANALOG -> Analog(h, m, s)
             ClockStyle.DOTS -> Dots("$hh:$mm")
@@ -70,6 +62,13 @@ fun DeckClock(style: ClockStyle, now: Long, showDate: Boolean = true) {
         }
     }
 }
+
+// высота строки задана жёстко: иначе Android оставляет большой зазор между часами и минутами
+@Composable
+private fun BigDigits(text: String, color: Color) = Text(
+    text, Modifier.height(90.dp).wrapContentHeight(unbounded = true),
+    color = color, fontSize = 104.sp, fontWeight = FontWeight.Black, letterSpacing = (-4).sp,
+)
 
 @Composable
 private fun Analog(h: Int, m: Int, s: Int) {
