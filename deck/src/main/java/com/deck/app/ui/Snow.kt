@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -51,8 +52,10 @@ fun Snow() {
             var x = 0f
             while (x <= w + 6 * dp) {
                 val u = x / dp + shift
-                p.lineTo(x, h - (base + amp * (.5f * sin(u / 47f) + .32f * sin(u / 23f + 1.7f) + .18f * sin(u / 101f + .6f))) * dp)
-                x += 6 * dp
+                // модуль синуса даёт округлые холмики, а не волну
+                val hills = .55f * abs(sin(u / 61f)) + .3f * abs(sin(u / 26f + 1.3f)) + .15f * sin(u / 140f)
+                p.lineTo(x, h - (base + amp * hills) * dp)
+                x += 3 * dp
             }
             p.lineTo(w + 6 * dp, h)
             p.close()
@@ -62,9 +65,9 @@ fun Snow() {
             val x = f.x * w + sin(t * .6f + f.phase) * f.sway * dp
             drawCircle(color, f.r * dp, Offset(x, y), alpha = f.alpha)
         }
-        drift(back, 12f, 7f, 300f - t * .10f)
-        drawPath(back, color, alpha = .35f)
-        drift(front, 7f, 6f, t * .16f)
-        drawPath(front, color, alpha = .92f)
+        drift(back, 7f, 13f, 300f - t * .10f)
+        drawPath(back, color, alpha = .5f)
+        drift(front, 3f, 12f, t * .16f)
+        drawPath(front, color, alpha = 1f)
     }
 }
