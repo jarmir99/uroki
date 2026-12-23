@@ -65,7 +65,7 @@ jobs:
       - uses: actions/download-artifact@v4
       - run: |
           mkdir -p t && cp android/shots/*.png pc/*.png t/ 2>/dev/null || true
-          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v4.apk
+          [ -f android/Deck.apk ] && cp android/Deck.apk Deck_v5.apk
           [ -f pc/out/DeckPC.exe ] && cp pc/out/DeckPC.exe DeckPC_v4.exe
           ls -lR
       # черновая проверка: скриншоты с эмулятора и Windows
@@ -73,4 +73,4 @@ jobs:
         with: { tag_name: deck-test, name: "Deck: проверка сборки", files: "t/*.png", prerelease: true, make_latest: false }
       - uses: softprops/action-gh-release@v2
         if: needs.pc.result == 'success' && needs.android.result == 'success'
-        with: { tag_name: deck-v4, name: "Deck v4", files: "Deck_v4.apk\nDeckPC_v4.exe", make_latest: false }
+        with: { tag_name: deck-v5, name: "Deck v5", files: "Deck_v5.apk\nDeckPC_v4.exe", make_latest: false }

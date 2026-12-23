@@ -44,4 +44,10 @@ look() { # палитра часы плитки
   adb shell am start -W -n com.deck.app/.MainActivity; sleep 6; shot look_$1
 }
 look PINE BOLD ICONS; look ICE DOTS CIRCLES; look CHERRY ANALOG LARGE; look DAY FLIP LIST; look NIGHT WORDS CARDS
+sleep 3
+adb shell input swipe 1400 960 500 960 900; adb shell input swipe 1400 975 1650 975 500; adb exec-out screencap -p > shots/snow_1.png
+sleep 12; adb shell input swipe 1400 960 600 960 900; sleep 1; shot snow_2; sleep 11
+adb shell input swipe 1400 960 700 960 900; sleep 12; shot snow_3
+adb shell input swipe 1450 960 1500 500 150; adb exec-out screencap -p > shots/snow_4.png
+adb shell am force-stop com.deck.app; adb shell am start -W -n com.deck.app/.MainActivity; sleep 75; shot snow_auto
 adb logcat -d -b crash

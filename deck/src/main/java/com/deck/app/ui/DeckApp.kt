@@ -54,14 +54,16 @@ fun DeckApp(vm: DeckViewModel) {
     }
 
     val look by vm.look.collectAsState()
-    Box(Modifier.fillMaxSize().background(Bg)) {
-        if (look.snow) Snow()
+    val world = remember { SnowWorld() }
+    val play = look.snow && screen == Screen.HOME && pc.isValid && alert == null
+    Box(Modifier.fillMaxSize().background(Bg).then(if (play) Modifier.snowTouch(world) else Modifier)) {
+        if (look.snow) Snow(world, play)
         Box(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).imePadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
             when (screen) {
-                Screen.HOME -> if (pc.isValid) HomeScreen(vm) else PairScreen(vm)
+                Screen.HOME -> if (pc.isValid) HomeScreen(vm, world) else PairScreen(vm)
                 Screen.PICKER -> PickerScreen(vm)
                 Screen.PRINTER -> PrinterScreen(vm)
                 Screen.LOOK -> LookScreen(vm)

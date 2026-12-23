@@ -50,6 +50,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.app.DeckViewModel
@@ -58,7 +61,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
-fun HomeScreen(vm: DeckViewModel) {
+fun HomeScreen(vm: DeckViewModel, world: SnowWorld) {
+    val density = LocalDensity.current.density
     val now by rememberNow()
     val pc by vm.pc.state.collectAsState()
     val icons by vm.pc.icons.collectAsState()
@@ -113,7 +117,11 @@ fun HomeScreen(vm: DeckViewModel) {
                 RoundButton(Icons.Rounded.SkipPrevious, "Предыдущий трек", pc.connected) { vm.pc.media("prev") }
                 RoundButton(Icons.Rounded.PlayArrow, "Пуск или пауза", pc.connected) { vm.pc.media("play") }
                 RoundButton(Icons.Rounded.SkipNext, "Следующий трек", pc.connected) { vm.pc.media("next") }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f).height(1.dp).onGloballyPositioned {
+                    val b = it.boundsInRoot() // здесь снеговика не закрывают кнопки
+                    world.gapLeft = b.left / density
+                    world.gapRight = b.right / density
+                })
                 RoundButton(Icons.Rounded.Palette, "Оформление") { vm.screen.value = Screen.LOOK }
                 RoundButton(Icons.Rounded.Settings, "Настройки") { vm.screen.value = Screen.SETTINGS }
             }
@@ -151,6 +159,7 @@ private fun VolumeBar(volume: Float?, muted: Boolean, connected: Boolean, onSet:
                     if (!enabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        down.consume()
                         dragging = true
                         fun apply(y: Float) {
                             val x = (1f - y / size.height).coerceIn(0f, 1f)
