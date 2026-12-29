@@ -29,10 +29,14 @@ for x in seq+[0]: a(x)
 P
 python3 snatch.py soft; sleep 3; echo "AFTER SOFT: $(locked | tr '\n' ' ')"
 python3 snatch.py hard; sleep 3; echo "AFTER SNATCH: $(locked | tr '\n' ' ')"
-adb shell input keyevent WAKEUP; sleep 2; shot 3_locked; adb shell input swipe 500 1800 500 500 200; sleep 2; shot 4_pin
-adb shell input text 1234; adb shell input keyevent ENTER; sleep 3; echo "UNLOCKED: $(locked | tr '\n' ' ')"; shot 5_history
-adb shell run-as app.ryvok cat shared_prefs/guard.xml
-adb reboot; adb wait-for-device; for i in $(seq 40); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 15
-adb shell input keyevent WAKEUP; adb shell input swipe 500 1800 500 500 200; sleep 2; adb shell input text 1234; adb shell input keyevent ENTER; sleep 25
-echo "AFTER BOOT service: $(adb shell dumpsys activity services app.ryvok | grep -c 'isForeground=true')"
+unlock() { adb shell input keyevent WAKEUP; sleep 2; adb shell input keyevent 82; sleep 3; adb shell input text 1234; sleep 1; adb shell input keyevent ENTER; sleep 4; }
+tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | python3 -c "
+import re,sys; m=re.search(r'text=\"$1\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read()); print(*( [(int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2] if m else [0,0]))" | xargs adb shell input tap; sleep 2; }
+adb shell input keyevent WAKEUP; sleep 2; adb shell input keyevent 82; sleep 3; shot 4_pin
+unlock; echo "UNLOCKED: $(locked | tr '\n' ' ')"; shot 5_history
+tap "Начать проверку"; python3 snatch.py hard; sleep 2; echo "AFTER TEST MODE: $(locked | tr '\n' ' ')"; shot 6_test
+adb shell input keyevent HOME; sleep 2; python3 snatch.py hard; sleep 3; echo "AFTER SNATCH IN BACKGROUND: $(locked | tr '\n' ' ')"
+adb reboot; sleep 5; adb wait-for-device; for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 20
+unlock; sleep 25; echo "AFTER BOOT: $(locked | tr '\n' ' ') service $(adb shell dumpsys activity services app.ryvok | grep -c 'isForeground=true')"
+python3 snatch.py hard; sleep 3; echo "AFTER BOOT SNATCH: $(locked | tr '\n' ' ')"
 adb logcat -d -b crash
