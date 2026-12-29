@@ -1,0 +1,33 @@
+name: Рывок
+on:
+  push:
+    branches: [ryvok]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew :ryvok:testDebugUnitTest :ryvok:assembleDebug
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 15
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash ryvok/test/e2e.sh
+      - run: cp ryvok/build/outputs/apk/debug/ryvok-debug.apk Ryvok_v1.apk
+      - uses: softprops/action-gh-release@v2
+        with: { tag_name: ryvok-test, name: "Рывок: проверка сборки", files: "shots/*.png", prerelease: true, make_latest: false }
+      - uses: softprops/action-gh-release@v2
+        with: { tag_name: ryvok-v1, name: "Рывок v1", files: "Ryvok_v1.apk", make_latest: false }
