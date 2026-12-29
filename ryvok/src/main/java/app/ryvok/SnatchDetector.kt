@@ -38,14 +38,17 @@ class SnatchDetector(var threshold: Float) {
         window.addLast(Sample(tMs, x, y, z, dt))
         while (tMs - window.first().t > WINDOW) window.removeFirst()
 
-        var vx = 0f; var vy = 0f; var vz = 0f; var path = 0f
+        var vx = 0f; var vy = 0f; var vz = 0f; var path = 0f; var pull = 0f
         for (s in window) {
             vx += s.x * s.dt; vy += s.y * s.dt; vz += s.z * s.dt
-            path += len(s.x, s.y, s.z) * s.dt
+            val a = len(s.x, s.y, s.z)
+            path += a * s.dt
+            if (a > 5) pull += s.dt
         }
         speed = len(vx, vy, vz)
         // доля движения в одну сторону: у рывка близка к 1, у тряски маленькая
-        if (speed < threshold || speed / path < .7f) return false
+        // и тянуть должны хотя бы 0,1 с: удар о стол намного короче
+        if (speed < threshold || speed / path < .7f || pull < .095f) return false
         window.clear()
         quietUntil = tMs + 1500
         return true
