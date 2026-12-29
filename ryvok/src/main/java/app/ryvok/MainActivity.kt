@@ -196,25 +196,31 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TestCard(level: Level) {
     val testing by Guard.testing.collectAsState()
-    val hits by Guard.testHits.collectAsState()
-    val speed by Guard.speed.collectAsState()
-    var best by remember(level, testing) { mutableStateOf(0f) }
-    if (testing && speed > best) best = speed
     Card {
         Text("Проверка", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (!testing) {
             Dim("Дёргай телефон сам и смотри, сработает ли защита. Экран при этом не блокируется.")
             Button("Начать проверку") { Guard.testHits.value = 0; Guard.testing.value = true }
         } else {
-            val bar by animateFloatAsState((speed / level.speed).coerceIn(0f, 1f), label = "bar")
-            Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(LocalContentColor.current.copy(alpha = .1f))) {
-                Box(Modifier.fillMaxWidth(bar).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(if (bar > .95f) Green else Blue))
-            }
-            Text(if (hits > 0) "Сработало раз: $hits" else "Пока не сработало", fontSize = 17.sp, color = if (hits > 0) Green else LocalContentColor.current)
-            Dim("Самый сильный рывок: ${(best / level.speed * 100).toInt()}% от нужного. Держи телефон крепко, над кроватью или диваном.")
+            TestMeter(level)
             Button("Закончить проверку") { Guard.testing.value = false }
         }
     }
+}
+
+/** Отдельно, чтобы экран обновлялся вместе с датчиком только во время проверки */
+@Composable
+private fun TestMeter(level: Level) {
+    val hits by Guard.testHits.collectAsState()
+    val speed by Guard.speed.collectAsState()
+    var best by remember(level) { mutableStateOf(0f) }
+    if (speed > best) best = speed
+    val bar by animateFloatAsState((speed / level.speed).coerceIn(0f, 1f), label = "bar")
+    Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(LocalContentColor.current.copy(alpha = .1f))) {
+        Box(Modifier.fillMaxWidth(bar).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(if (bar > .95f) Green else Blue))
+    }
+    Text(if (hits > 0) "Сработало раз: $hits" else "Пока не сработало", fontSize = 17.sp, color = if (hits > 0) Green else LocalContentColor.current)
+    Dim("Самый сильный рывок: ${(best / level.speed * 100).toInt()}% от нужного. Держи телефон крепко, над кроватью или диваном.")
 }
 
 @Composable
