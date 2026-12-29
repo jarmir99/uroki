@@ -80,7 +80,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); tick++ }
-    override fun onStop() { super.onStop(); Guard.testing.value = false }
+    // сразу при выходе с экрана: onStop система может задержать на несколько секунд
+    override fun onPause() { super.onPause(); Guard.testing.value = false }
 
     private fun requestAdmin() = askAdmin.launch(
         Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
@@ -214,7 +215,8 @@ private fun TestMeter(level: Level) {
     val hits by Guard.testHits.collectAsState()
     val speed by Guard.speed.collectAsState()
     var best by remember(level) { mutableStateOf(0f) }
-    if (speed > best) best = speed
+    // самый пик датчик может проскочить между кадрами, поэтому при срабатывании ставим не меньше порога
+    best = maxOf(best, speed, if (hits > 0) level.speed else 0f)
     val bar by animateFloatAsState((speed / level.speed).coerceIn(0f, 1f), label = "bar")
     Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(LocalContentColor.current.copy(alpha = .1f))) {
         Box(Modifier.fillMaxWidth(bar).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(if (bar > .95f) Green else Blue))
