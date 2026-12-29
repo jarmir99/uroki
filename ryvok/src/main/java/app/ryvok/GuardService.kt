@@ -39,6 +39,9 @@ class GuardService : Service(), SensorEventListener {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = update()
     }
+    // событие «разблокирован» приходит раньше, чем система снимает блокировку,
+    // поэтому, пока экран включён, перепроверяем каждую секунду
+    private val recheck = Runnable { update() }
     private val resume = Runnable { Guard.pausedUntil.value = 0; refresh() }
 
     override fun onBind(intent: Intent?) = null
@@ -92,7 +95,10 @@ class GuardService : Service(), SensorEventListener {
 
     /** Включает датчик, только когда есть что защищать */
     @Synchronized private fun update() {
-        val on = getSystemService(PowerManager::class.java).isInteractive &&
+        val awake = getSystemService(PowerManager::class.java).isInteractive
+        handler.removeCallbacks(recheck)
+        if (awake) handler.postDelayed(recheck, 1000)
+        val on = awake &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
             Guard.pausedUntil.value <= System.currentTimeMillis()
         if (on == listening) return

@@ -34,7 +34,7 @@ tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdca
 import re,sys; m=re.search(r'text=\"$1\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read()); print(*( [(int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2] if m else [0,0]))" | xargs adb shell input tap; sleep 2; }
 adb shell input keyevent WAKEUP; sleep 2; adb shell input keyevent 82; sleep 3; shot 4_pin
 unlock; echo "UNLOCKED: $(locked | tr '\n' ' ')"; shot 5_history
-tap "Начать проверку"; python3 snatch.py hard; sleep 2; echo "AFTER TEST MODE: $(locked | tr '\n' ' ')"; shot 6_test
+tap "Начать проверку"; python3 snatch.py hard; sleep 2; echo "AFTER TEST MODE: $(locked | tr '\n' ' ')"; shot 6_test; tap "Закончить проверку"
 adb shell input keyevent HOME; sleep 2; python3 snatch.py hard; sleep 3; echo "AFTER SNATCH IN BACKGROUND: $(locked | tr '\n' ' ')"
 adb reboot; sleep 5; adb wait-for-device; for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 20
 unlock; sleep 25; echo "AFTER BOOT: $(locked | tr '\n' ' ') service $(adb shell dumpsys activity services app.ryvok | grep -c 'isForeground=true')"
